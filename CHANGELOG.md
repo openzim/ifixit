@@ -53,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   link to assets work correctly (#138)
 - Fall back to the URL path when redirect normalization fails, and use `removeprefix`
   to fix the scraper path builders (#144)
+- Rewrite multi-line `<img>`, `<iframe>`, `<video>` and YouTube embed markup, so
+  their images are downloaded and embedded in the ZIM instead of being left as
+  absolute URLs (#145)
+
 
 
 ## [0.3.0] - 2024-03-02

@@ -207,18 +207,27 @@ class Processor:
     )
     guide_regex_rel = re.compile(r"href=\"/Guide/.*/(?P<guide_id>\d*).*?\"")
 
-    gbl_image_regex = r"<img(?P<image_before>.*?)src\s*=\s*\"(?P<image_url>.*?)\""
+    # Patterns cross tag attributes (which may span lines) but never cross a
+    # closing `>`: a blanket re.DOTALL would let them swallow following tags.
+    gbl_image_regex = (
+        r"<img(?P<image_before>[^>]*?)"
+        r"src\s*=\s*[\"'](?P<image_url>[^\"']*?)[\"']"
+    )
     gbl_href_regex = r"href\s*=\s*\"(?P<href_url>.*?)\""
     gbl_youtube_regex = (
-        r"<div(?P<part1>(?!.*<div.*).+?)youtube-player"
-        r"(?P<part2>.+?)src=[\\\"']+(?P<youtubesrc>.+?)\"(?P<part3>.+?)</div>"
+        r"<div(?P<part1>(?:(?!<div)[\s\S])+?)youtube-player"
+        r"(?P<part2>[\s\S]+?)src=[\\\"']+(?P<youtubesrc>[\s\S]+?)\""
+        r"(?P<part3>[\s\S]+?)</div>"
     )
     gbl_bgd_image_regex = (
         r"background-image:url\((?P<quote1>&quot;|\"|')"
         r"(?P<bgdimgurl>.*?)(?P<quote2>&quot;|\"|')\)"
     )
-    gbl_video_regex = r"<video(?P<videostuff>.*)</video>"
-    gbl_iframe_regex = r"<iframe.*?src\s*=\s*\"(?P<iframe_url>.*?)\".*?</iframe>"
+    gbl_video_regex = r"<video(?P<videostuff>[\s\S]*?)</video>"
+    gbl_iframe_regex = (
+        r"<iframe[^>]*?src\s*=\s*[\"'](?P<iframe_url>[^\"']*?)[\"']"
+        r"[^>]*>[\s\S]*?</iframe>"
+    )
     gbl_regex = re.compile(
         f"{gbl_image_regex}|{gbl_href_regex}|{gbl_youtube_regex}|{gbl_bgd_image_regex}"
         f"|{gbl_video_regex}|{gbl_iframe_regex}"
