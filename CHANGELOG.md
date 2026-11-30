@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not-scrapped page, avoiding dangling links in the ZIM (#137)
 - Compute the relative asset prefix of info pages from their actual path so
   link to assets work correctly (#138)
+- Fall back to the URL path when redirect normalization fails, and use `removeprefix`
+  to fix the scraper path builders (#144)
+
 
 ## [0.3.0] - 2024-03-02
 

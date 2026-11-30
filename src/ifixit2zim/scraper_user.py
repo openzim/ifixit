@@ -46,7 +46,7 @@ class ScraperUser(ScraperGeneric):
             + f"/User/{userid}/{usertitle.replace('/', ' ')}"
         )
         final_href = self.processor.normalize_href(href)
-        return final_href[1:]
+        return final_href.removeprefix("/")
 
     def get_user_link_from_obj(self, user: dict[str, Any]) -> str:
         if "userid" not in user or not user["userid"]:

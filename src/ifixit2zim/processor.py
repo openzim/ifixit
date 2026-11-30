@@ -5,6 +5,7 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any, cast
 
+import backoff
 import requests
 from zimscraperlib.zim.creator import Creator
 
@@ -20,7 +21,23 @@ from ifixit2zim.constants import (
 from ifixit2zim.exceptions import ImageUrlNotFoundError
 from ifixit2zim.imager import Imager
 from ifixit2zim.shared import logger
-from ifixit2zim.utils import append_fragment_to_link, build_dynamic_page_link
+from ifixit2zim.utils import (
+    append_fragment_to_link,
+    backoff_hdlr,
+    build_dynamic_page_link,
+)
+
+
+@backoff.on_exception(
+    backoff.expo,
+    requests.exceptions.RequestException,
+    max_time=16,
+    on_backoff=backoff_hdlr,
+)
+def _request_final_url(href: str) -> str:
+    """Final URL reached after redirections, retrying transient network errors."""
+    with requests.get(href, stream=True, timeout=10) as response:
+        return response.url
 
 
 class Processor:
@@ -353,7 +370,7 @@ class Processor:
             # final_href = requests.head(href).headers.get("Location")
             # if final_href is None:
             #     logger.debug(f"Failed to HEAD {href}, falling back to GET")
-            final_href = requests.get(href, stream=True, timeout=10).url
+            final_href = _request_final_url(href)
             # parse final href and remove scheme + netloc + slash
             parsed_final_href = urllib.parse.urlparse(final_href)
             parsed_href = urllib.parse.urlparse(href)
@@ -366,9 +383,11 @@ class Processor:
             final_href = final_href[chars_to_remove:]
             final_href = urllib.parse.unquote(final_href)
         except Exception:
-            # this is quite expected for some missing items ; this will be taken care
-            # of at retrieval, no way to do something better
-            final_href = href
+            # Network failures are expected for some missing items. Fall back to the
+            # path part of the URL so callers always get a path-shaped value (leading
+            # slash, no scheme/host) and cannot mangle it when stripping the slash.
+            logger.debug(f"Failed to normalize href {href}, falling back to its path")
+            final_href = urllib.parse.urlparse(href).path
         self.final_hrefs[href] = final_href
         logger.debug(f"Result is {final_href}")
         return final_href

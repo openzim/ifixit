@@ -53,7 +53,7 @@ class ScraperGuide(ScraperGeneric):
     def _build_guide_path(self, guideid: str, guidetitle: str) -> str:  # noqa: ARG002
         href = self.configuration.main_url.geturl() + f"/Guide/-/{guideid}"
         final_href = self.processor.normalize_href(href)
-        return final_href[1:]
+        return final_href.removeprefix("/")
 
     def get_guide_link_from_obj(self, guide: dict[str, Any]) -> str:
         if "guideid" not in guide or not guide["guideid"]:
