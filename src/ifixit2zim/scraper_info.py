@@ -42,7 +42,7 @@ class ScraperInfo(ScraperGeneric):
             + f"/Info/{info_title.replace('/', ' ')}"
         )
         final_href = self.processor.normalize_href(href)
-        return final_href[1:]
+        return final_href.removeprefix("/")
 
     def get_info_link_from_obj(self, info: dict[str, Any]) -> str:
         if "title" not in info or not info["title"]:

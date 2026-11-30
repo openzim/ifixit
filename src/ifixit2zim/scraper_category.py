@@ -42,7 +42,7 @@ class ScraperCategory(ScraperGeneric):
             + f"/Device/{category_title.replace('/', ' ')}"
         )
         final_href = self.processor.normalize_href(href)
-        return final_href[1:]
+        return final_href.removeprefix("/")
 
     def get_category_link_from_obj(self, category: dict[str, Any]) -> str:
         if "title" not in category or not category["title"]:
