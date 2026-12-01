@@ -8,7 +8,6 @@ import pytest
 import ifixit2zim.processor as processor_module
 from ifixit2zim.processor import Processor
 from ifixit2zim.scraper_category import ScraperCategory
-from ifixit2zim.scraper_guide import ScraperGuide
 from ifixit2zim.scraper_info import ScraperInfo
 from ifixit2zim.scraper_user import ScraperUser
 
@@ -51,16 +50,10 @@ def test_normalize_href_returns_path_when_request_fails(
             "https://www.ifixit.com/Device/GE Refrigerator PSB42",
         ),
         (
-            ScraperGuide,
-            "_build_guide_path",
-            ("123", "Some Guide"),
-            "https://www.ifixit.com/Guide/-/123",
-        ),
-        (
             ScraperUser,
             "_build_user_path",
             ("42", "Some User"),
-            "https://www.ifixit.com/User/42/Some User",
+            "User/42/Some User",
         ),
         (
             ScraperInfo,

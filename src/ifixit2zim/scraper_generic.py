@@ -160,13 +160,7 @@ class ScraperGeneric(ABC):
         )
 
     def record_item_link(self, item_key: str | int, link_path: str) -> None:
-        """Remember the local path under which an item has been linked.
-
-        This is only useful when the number of scraped items per type is
-        limited, since some queued items will then never be written to the ZIM.
-        """
-        if self.configuration.max_items_per_type <= 0:
-            return
+        """Remember the local path under which an item has been linked."""
         self.item_links.setdefault(str(item_key), set()).add(link_path)
 
     def add_redirects_for_unscrapped_items(self) -> None:
@@ -193,6 +187,16 @@ class ScraperGeneric(ABC):
             f"Redirected {redirects} link(s) to {remaining} unscrapped "
             f"{self.get_items_name()} item(s) to home/not_scrapped"
         )
+
+    def get_redirect_path(self, item_key: str, item_data: Any) -> str | None:  # noqa: ARG002
+        """Path a placeholder for this item should be written at.
+
+        Defaults to the item key, which is the entry path for most scrapers.
+        Scrapers whose path embeds a title (guides, users) override this to look
+        up the path under which the item was actually linked, so that a
+        placeholder can never disagree with the links pointing at it.
+        """
+        return item_key
 
     def add_item_missing_redirect(self, item_key: str, item_data: Any) -> None:
         self.add_item_redirect(item_key, item_data, "missing")

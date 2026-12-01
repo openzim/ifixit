@@ -146,7 +146,9 @@ class Processor:
             return 0
         return len(category["tools"])
 
-    def get_image_path(self, image_url: str) -> str | None:
+    def get_image_path(self, image_url: str | None) -> str | None:
+        if not image_url:
+            return None
         return self.imager.defer(url=image_url)
 
     def _get_image_url_search(
