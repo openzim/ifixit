@@ -223,8 +223,9 @@
                                 <li>
                                     <a {{document_href}}
                                         class="flex items-center gap-3 rounded-2xl border border-gray-300 bg-white p-3">
-                                        {% if document.get('image') %}
-                                        <img src="{{rel_prefix}}{{document['image']['standard'] | get_image_path}}"
+                                        {% set document_image = document.get('image') or {} %}
+                                        {% if document_image.get('standard') %}
+                                        <img src="{{rel_prefix}}{{document_image['standard'] | get_image_path}}"
                                             alt="" width="48" height="48"
                                             class="block size-12 rounded border border-gray-300 object-cover">
                                         {% endif %}

@@ -213,3 +213,5 @@ pyrightconfig.json
 output
 tmp
 hts-nohup*
+*zimcheck.json
+*.zim

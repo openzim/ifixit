@@ -26,6 +26,10 @@ class ScraperGuide(ScraperGeneric):
         self.item_reference_recorder: (
             Callable[[str, str | None, str, str], None] | None
         ) = None
+        # guide id -> canonical ZIM path, resolved once per guide
+        self.guide_paths: dict[str, str] = {}
+        # guides whose path could not be resolved
+        self.unresolved_guideinfo: set[str] = set()
 
     def setup(self) -> None:
         self.guide_template = self.env.get_template("guide.html")
@@ -50,10 +54,24 @@ class ScraperGuide(ScraperGeneric):
             is_expected,
         )
 
-    def _build_guide_path(self, guideid: str, guidetitle: str) -> str:  # noqa: ARG002
+    def _resolve_guide_path(self, guideid: str) -> str | None:
+        """Canonical ZIM path of a guide, resolved once and cached."""
+        if guideid in self.guide_paths:
+            return self.guide_paths[guideid]
         href = self.configuration.main_url.geturl() + f"/Guide/-/{guideid}"
-        final_href = self.processor.normalize_href(href)
-        return final_href.removeprefix("/")
+        try:
+            path = self.processor.normalize_href(href).removeprefix("/")
+        except Exception as exc:
+            logger.warning(f"Unable to resolve path of guide {guideid}: {exc}")
+            self.unresolved_guideinfo.add(guideid)
+            return None
+        # The un-redirected URL is not a real entry path: never hand it out.
+        if path == f"Guide/-/{guideid}":
+            logger.debug(f"Guide {guideid} was not redirected to a slug path")
+            self.unresolved_guideinfo.add(guideid)
+            return None
+        self.guide_paths[guideid] = path
+        return path
 
     def get_guide_link_from_obj(self, guide: dict[str, Any]) -> str:
         if "guideid" not in guide or not guide["guideid"]:
@@ -90,15 +108,34 @@ class ScraperGuide(ScraperGeneric):
     def get_guide_link_from_props(
         self, guideid: str, guidetitle: str, guidelocale: str = UNKNOWN_LOCALE
     ) -> str:
-        raw_guide_path = self._build_guide_path(guideid=guideid, guidetitle=guidetitle)
-        guide_path = urllib.parse.quote(raw_guide_path)
+        path = self._resolve_guide_path(guideid)
+        if path is None:
+            # Never emit a link to a path we could not confirm exists. The guide
+            # does exist upstream, we just could not determine its slug, so point
+            # at the "cannot be made available offline" page rather than claiming
+            # the content is missing.
+            return build_dynamic_page_link("unavailable_offline", f"Guide/{guideid}")
         if self.configuration.no_guide:
-            return build_dynamic_page_link("not_scrapped", raw_guide_path)
+            return build_dynamic_page_link("not_scrapped", path)
         if self.configuration.guides and str(guideid) not in self.configuration.guides:
-            return build_dynamic_page_link("not_scrapped", raw_guide_path)
-        self.record_item_link(guideid, raw_guide_path)
+            return build_dynamic_page_link("not_scrapped", path)
+        self.record_item_link(guideid, path)
         self._add_guide_to_scrape(guideid, guidetitle, guidelocale, False)
-        return guide_path
+        # Links are percent-encoded: this keeps "'" and "&" out of the HTML
+        # attribute (where Jinja escaping or HTML parsing would mangle them) while
+        # still resolving to the stored, literal path.
+        return urllib.parse.quote(path)
+
+    def get_redirect_path(self, item_key: str, item_data: dict[str, Any]) -> str | None:  # noqa: ARG002
+        paths = self.item_links.get(str(item_key))
+        if not paths:
+            return None
+        if len(paths) > 1:
+            logger.warning(
+                f"Guide {item_key} was linked under {len(paths)} different paths, "
+                "using the first one for its placeholder"
+            )
+        return sorted(paths)[0]
 
     def build_expected_items(self) -> None:
         if self.configuration.no_guide:
@@ -157,21 +194,38 @@ class ScraperGuide(ScraperGeneric):
 
         return guide_content
 
+    def finalize(self) -> None:
+        """Report guides whose ZIM path could not be resolved."""
+        if not self.unresolved_guideinfo:
+            return
+        sample_size = 10
+        sample = ", ".join(sorted(self.unresolved_guideinfo)[:sample_size])
+        truncated = "..." if len(self.unresolved_guideinfo) > sample_size else ""
+        logger.warning(
+            f"{len(self.unresolved_guideinfo)} guide link(s) could not be resolved "
+            f"and point to home/unavailable_offline (guide ids: {sample}{truncated})"
+        )
+
     def add_item_redirect(
         self, item_key: str, item_data: dict[str, Any], redirect_kind: str
     ) -> None:
         guideid = item_key
-        guide = item_data
-        guidetitle = guide["guidetitle"]
-        if guidetitle == UNKNOWN_TITLE:
-            logger.warning(f"Cannot add redirect for guide {guideid} in error")
+        guidetitle = item_data["guidetitle"]
+        # Write the placeholder where the guide was actually linked. Anything
+        # derived here instead would be a guess: the slug only exists behind an
+        # iFixit redirect, and /Guide/-/<id> is not a real entry path.
+        path = self.get_redirect_path(guideid, item_data)
+        if path is None:
+            logger.warning(
+                f"No placeholder redirect for guide {guideid} ({redirect_kind}): "
+                "it was never linked from a scraped page"
+            )
             return
-        path = self._build_guide_path(guideid, guidetitle)
         self.add_dynamic_html_redirect(
             path=path,
             kind=redirect_kind,
             value=path,
-            title=guidetitle,
+            title="" if guidetitle == UNKNOWN_TITLE else guidetitle,
         )
 
     def _record_item_references(
@@ -310,9 +364,13 @@ class ScraperGuide(ScraperGeneric):
             metadata=self.metadata,
         )
 
-        guide_path = self._build_guide_path(
-            guideid=guide_content["guideid"], guidetitle=guide_content["title"]
-        )
+        guide_path = self._resolve_guide_path(guide_content["guideid"])
+        if guide_path is None:
+            # Raised so scrape_items records the guide as errored rather than
+            # writing a page at a path no link can point to.
+            raise UnexpectedDataKindExceptionError(
+                f"Unable to resolve ZIM path for guide {guide_content['guideid']}"
+            )
         self.processor.add_html_item(
             path=guide_path,
             title=guide_content["title"],

@@ -41,12 +41,14 @@ class ScraperUser(ScraperGeneric):
             self.user_id_to_titles[userid] = [usertitle]
 
     def _build_user_path(self, userid: str, usertitle: str) -> str:
-        href = (
-            self.configuration.main_url.geturl()
-            + f"/User/{userid}/{usertitle.replace('/', ' ')}"
-        )
-        final_href = self.processor.normalize_href(href)
-        return final_href.removeprefix("/")
+        """Local ZIM path of a user, derived from the API data only.
+
+        User paths are ``User/<id>/<name>`` with the name kept as returned by the
+        API (spaces are not percent-encoded). This does not need a redirect
+        lookup: the id and the name are both known from the API, so the path is
+        stable and identical for the entry and for every link to it.
+        """
+        return f"User/{userid}/{usertitle.replace('/', ' ')}"
 
     def get_user_link_from_obj(self, user: dict[str, Any]) -> str:
         if "userid" not in user or not user["userid"]:
@@ -67,7 +69,7 @@ class ScraperUser(ScraperGeneric):
 
     def get_user_link_from_props(self, userid: str, usertitle: str) -> str:
         raw_user_path = self._build_user_path(userid=userid, usertitle=usertitle)
-        user_path = urllib.parse.quote(raw_user_path)
+        user_path = urllib.parse.quote(raw_user_path, safe="/ %+():;'!*&$@=~")
         if self.configuration.no_user:
             return build_dynamic_page_link("not_scrapped", raw_user_path)
         if self.configuration.users and str(userid) not in self.configuration.users:

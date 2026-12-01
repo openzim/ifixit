@@ -1,0 +1,90 @@
+import unittest.mock
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+
+from ifixit2zim.processor import Processor
+from ifixit2zim.scraper_user import ScraperUser
+
+
+class RecordingCreator:
+    def __init__(self) -> None:
+        self.item_calls: list[dict[str, Any]] = []
+
+    def add_item_for(self, **kwargs: Any) -> None:
+        self.item_calls.append(kwargs)
+
+    def add_redirect(self, **kwargs: Any) -> None:
+        self.item_calls.append(kwargs)
+
+
+def _make_processor() -> Processor:
+    configuration = SimpleNamespace(
+        no_user=False,
+        users=set(),
+        max_items_per_type=0,
+    )
+    return Processor(
+        lock=unittest.mock.MagicMock(),
+        configuration=cast(Any, configuration),
+        creator=cast(Any, RecordingCreator()),
+        imager=cast(Any, SimpleNamespace()),
+    )
+
+
+def _make_user_scraper(processor: Processor) -> ScraperUser:
+    context = SimpleNamespace(
+        configuration=processor.configuration,
+        processor=processor,
+        metadata=SimpleNamespace(),
+        env=SimpleNamespace(),
+    )
+    return ScraperUser(cast(Any, context))
+
+
+def test_user_path_does_not_need_a_network_lookup() -> None:
+    processor = _make_processor()
+    scraper = _make_user_scraper(processor)
+
+    with unittest.mock.patch.object(
+        processor, "normalize_href", side_effect=AssertionError("network used")
+    ):
+        path = scraper._build_user_path("10", "Matt Barnes")  # pyright: ignore[reportPrivateUsage]
+
+    assert path == "User/10/Matt Barnes"
+
+
+@pytest.mark.parametrize(
+    ("username", "expected"),
+    [
+        ("Matt Barnes", "User/10/Matt Barnes"),
+        # Stored paths keep the names as iFixit returns them.
+        ("duckiputz+fb", "User/10/duckiputz+fb"),
+        ("Samsung s9+", "User/10/Samsung s9+"),
+        # A slash would add a path segment, so it must not leak into the path.
+        ("a/b", "User/10/a b"),
+    ],
+)
+def test_user_link_matches_stored_path(username: str, expected: str) -> None:
+    processor = _make_processor()
+    scraper = _make_user_scraper(processor)
+
+    with unittest.mock.patch.object(
+        processor, "normalize_href", side_effect=AssertionError("network used")
+    ):
+        link = scraper.get_user_link_from_props(userid="10", usertitle=username)
+        path = scraper._build_user_path("10", username)  # pyright: ignore[reportPrivateUsage]
+
+    assert path == expected
+    assert link == expected
+
+
+def test_user_link_encodes_characters_that_break_urls() -> None:
+    processor = _make_processor()
+    scraper = _make_user_scraper(processor)
+
+    link = scraper.get_user_link_from_props(userid="10", usertitle="a?b#c")
+
+    assert "?" not in link
+    assert "#" not in link
