@@ -9,6 +9,7 @@ from ifixit2zim.constants import (
     DIFFICULTY_VERY_EASY,
     DIFFICULTY_VERY_HARD,
     GUIDE_LABELS,
+    HIDDEN_GUIDE_FLAGS,
     UNKNOWN_LOCALE,
     UNKNOWN_TITLE,
 )
@@ -17,6 +18,15 @@ from ifixit2zim.exceptions import UnexpectedDataKindExceptionError
 from ifixit2zim.scraper_generic import ScraperGeneric
 from ifixit2zim.shared import logger
 from ifixit2zim.utils import build_dynamic_page_link
+
+
+def is_hidden_guide(guide_content: dict[str, Any]) -> bool:
+    """Return whether a guide should be excluded from search suggestions.
+
+    The guide API returns each flag as a dict with a ``flagid`` key.
+    """
+    flags = cast(list[dict[str, Any]], guide_content.get("flags") or [])
+    return any(flag.get("flagid") in HIDDEN_GUIDE_FLAGS for flag in flags)
 
 
 class ScraperGuide(ScraperGeneric):
@@ -375,5 +385,6 @@ class ScraperGuide(ScraperGeneric):
             path=guide_path,
             title=guide_content["title"],
             content=guide_rendered,
+            is_front=not is_hidden_guide(guide_content),
         )
         self._record_item_references(guide_content, guide_path)
