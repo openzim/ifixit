@@ -39,6 +39,18 @@ def is_dynamic_page_link(link: str) -> bool:
     return path.startswith("home/") and path.removeprefix("home/") in DYNAMIC_PAGE_KINDS
 
 
+def quote_path_value(page_path: str) -> str:
+    """Percent-encode a page path so it can be embedded in rendered markup.
+
+    A path is built from page titles, which may contain characters that would
+    otherwise terminate an HTML attribute or the regex extracting it (a device
+    named ``MacBook Pro 13"`` for instance). Encoding them up front keeps the
+    value intact on its way to the processor, which enqueues the page and
+    rewrites the link.
+    """
+    return urllib.parse.quote(page_path, safe="/")
+
+
 def append_fragment_to_link(link: str, fragment: str) -> str:
     """Append an original fragment to a rewritten link.
 

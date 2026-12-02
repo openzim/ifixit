@@ -92,6 +92,21 @@ class ScraperWiki(ScraperGeneric):
         self._add_wiki_to_scrape(build_path, wiki_path)
         return urllib.parse.quote(build_path)
 
+    def get_troubleshooting_index_path(
+        self, related_wikis: list[dict[str, Any]] | None, category_title: str
+    ) -> str:
+        """Path of the troubleshooting index a category links to."""
+        for wiki in related_wikis or ():
+            url = wiki.get("url")
+            if not isinstance(url, str) or not url:
+                continue
+            match = TROUBLESHOOTING_PROBLEM_RE.match(
+                urllib.parse.unquote(urllib.parse.urlparse(url).path)
+            )
+            if match:
+                return f"Troubleshooting/{match.group('category')}"
+        return f"Troubleshooting/{category_title.replace(' ', '_')}"
+
     def build_expected_items(self) -> None:
         # Wikis are discovered while processing categories, guides and other wikis
         return

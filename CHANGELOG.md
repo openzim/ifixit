@@ -62,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix dangling links by making guides and user ZIM paths match how entries are stored (#146)
 - Deduplicate info pages by resolved ZIM paths (#153)
 - Inline Next.js icon sprites into ZIM instead of routing them to external content (#152)
+- Percent-encode page path values so characters like `"` cannot terminate HTML attributes
+  or the processor's `href` regex (#159)
 
 
 
