@@ -215,3 +215,4 @@ tmp
 hts-nohup*
 *zimcheck.json
 *.zim
+*.vim

@@ -24,6 +24,20 @@ class FakeTemplate:
         return "<p>guide</p>"
 
 
+class FakeSoup:
+    """Stand-in for a parsed page; no icon sprites to discover here."""
+
+    def select(self, selector: str, **kwargs: Any) -> list[Any]:  # noqa: ARG002
+        return []
+
+
+class FakeClient:
+    """Stands in for IFixitRequestClient.get_soup, always redirecting to SLUG."""
+
+    def get_soup(self, request_path: str) -> tuple[Any, list[str]]:  # noqa: ARG002
+        return FakeSoup(), [SLUG]
+
+
 def _make_scraper() -> ScraperGuide:
     configuration = SimpleNamespace(
         main_url=urlparse("https://www.ifixit.com"),
@@ -39,6 +53,7 @@ def _make_scraper() -> ScraperGuide:
         imager=cast(Any, SimpleNamespace()),
     )
     context = SimpleNamespace(
+        client=FakeClient(),
         configuration=configuration,
         processor=processor,
         metadata=SimpleNamespace(),

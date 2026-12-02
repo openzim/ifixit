@@ -1,5 +1,6 @@
 import urllib.parse
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, cast
 
 from ifixit2zim.constants import (
@@ -29,6 +30,29 @@ def is_hidden_guide(guide_content: dict[str, Any]) -> bool:
     return any(flag.get("flagid") in HIDDEN_GUIDE_FLAGS for flag in flags)
 
 
+@dataclass(frozen=True)
+class IconMarkup:
+    """How an icon is placed on the site, learned from the fetched page."""
+
+    css_classes: str  # classes of the element wrapping the icon
+    sprite_href: str  # <use href> of the icon sprite, fragment included
+    # The <svg> element exactly as the site rendered it, with its sprite reference
+    # replaced by the inlined drawing. Kept whole so every attribute the site sets
+    # (class, width, height, overflow, aria-*, fill, …) is reproduced rather than
+    # re-derived here.
+    svg_markup: str
+    tag: str = "div"  # wrapping element; <span> for some icon bullets
+
+    @property
+    def li_class(self) -> str:
+        """Modifier the site puts on the list item itself, if any."""
+        return " ".join(
+            css_class
+            for css_class in self.css_classes.split()
+            if css_class.startswith("bullet-line-icon-")
+        )
+
+
 class ScraperGuide(ScraperGeneric):
     def __init__(self, context: Context) -> None:
         super().__init__(context)
@@ -40,9 +64,130 @@ class ScraperGuide(ScraperGeneric):
         self.guide_paths: dict[str, str] = {}
         # guides whose path could not be resolved
         self.unresolved_guideinfo: set[str] = set()
+        # key -> how its icon is placed, learned from scraped guides. Keys are the
+        # API bullet value for step bullets and the badge CSS class for badges.
+        self.icon_markup: dict[str, IconMarkup] = {}
+        # guide id -> (slug path, parsed page), from a single fetched request
+        self.guide_pages: dict[str, tuple[str | None, Any | None]] = {}
 
     def setup(self) -> None:
         self.guide_template = self.env.get_template("guide.html")
+
+    def _discover_icons(self, soup: Any, guide_content: dict[str, Any]) -> None:
+        """Learn from the fetched page how each icon we render is placed.
+
+        Two kinds of keys are recorded in the same store:
+
+        - step bullets, keyed by the API ``bullet`` value: the site renders a plain
+          bullet as ``bullet_<colour>`` and an icon bullet as
+          ``bullet-line-icon-<kind>``;
+        - guide badges, keyed by their ``guide-*`` class (``guide-difficulty-2``, …).
+        """
+        if soup is None:
+            return
+        used_bullets = {
+            line["bullet"]
+            for step in guide_content.get("steps", [])
+            for line in step.get("lines", [])
+        }
+        seen_plain: IconMarkup | None = None
+
+        for holder in soup.select("svg:has(use[href*='/_next/charge/icons/'])"):
+            parent = holder.parent
+            if parent is None:
+                continue
+            classes = self._classes_of(parent)
+            href = self._use_href(holder)
+            if href is None:
+                continue
+            sprite_path, _, sprite_id = href.partition("#")
+            sprite = self.processor.inline_sprite(sprite_path, sprite_id)
+            markup = IconMarkup(
+                css_classes=classes.strip(),
+                sprite_href=href,
+                svg_markup=self._clone_svg(holder, sprite),
+                tag=parent.name,
+            )
+            tokens = classes.split()
+
+            # Step bullets: map the rendered class back to the API bullet value.
+            if "bullet" in tokens:
+                for token in tokens:
+                    if token.startswith("bullet-line-icon-"):
+                        key = "icon_" + token.removeprefix("bullet-line-icon-").replace(
+                            "-", "_"
+                        )
+                        if key in used_bullets:
+                            self.icon_markup[key] = markup
+                    elif token.startswith("bullet_"):
+                        # every plain colour shares one sprite
+                        seen_plain = seen_plain or markup
+
+            # Guide badges: the most specific guide-* class identifies the badge, so
+            # per-level ones (guide-difficulty-2, …) each keep their own icon.
+            badge_classes = [token for token in tokens if token.startswith("guide-")]
+            if badge_classes:
+                self.icon_markup.setdefault(max(badge_classes, key=len), markup)
+
+        if seen_plain is not None:
+            for value in used_bullets:
+                if not value.startswith("icon_"):
+                    self.icon_markup.setdefault(value, seen_plain)
+        missing = sorted(used_bullets - self.icon_markup.keys())
+        if missing:
+            logger.debug(
+                f"No icon markup found for {', '.join(missing)}; rendering those "
+                "without a bullet"
+            )
+
+    @staticmethod
+    def _classes_of(element: Any) -> str:
+        attr: Any = element.get("class", "") if element is not None else ""
+        if isinstance(attr, list):
+            return " ".join(str(item) for item in cast(list[Any], attr))
+        return str(attr)
+
+    @staticmethod
+    def _use_href(svg: Any) -> str | None:
+        use = svg.select_one("use[href*='/_next/charge/icons/']")
+        href = use.get("href") if use is not None else None
+        return href if isinstance(href, str) else None
+
+    @staticmethod
+    def _clone_svg(svg: Any, inlined: str) -> str:
+        """The site's own ``<svg>`` element with its sprite reference inlined.
+
+        Attributes are copied verbatim from the source element so nothing upstream
+        (class, sizes, aria, fill, …) has to be enumerated here. They are written from
+        the parsed names rather than re-serialised, because HTML parsers lowercase
+        attribute names and SVG's ``viewBox`` is case-sensitive.
+        """
+        if not inlined:
+            return ""
+        parts = [
+            f' {name}="{ScraperGuide._attr_value(value)}"'
+            for name, value in svg.attrs.items()
+        ]
+        return f"<svg{''.join(parts)}>{inlined}</svg>"
+
+    @staticmethod
+    def _attr_value(value: Any) -> str:
+        """Serialise an attribute, which bs4 exposes as a list for some names."""
+        if isinstance(value, list):
+            return " ".join(str(item) for item in cast(list[Any], value))
+        return str(value)
+
+    def _icons_markup(self) -> dict[str, dict[str, str]]:
+        """Render every learned icon once, keyed the same way as ``icon_markup``."""
+        icons: dict[str, dict[str, str]] = {}
+        for key, icon in self.icon_markup.items():
+            icons[key] = {
+                "tag": icon.tag,
+                "class": icon.css_classes,
+                "li_class": icon.li_class,
+                "svg": icon.svg_markup,
+            }
+        return icons
 
     def get_items_name(self) -> str:
         return "guide"
@@ -68,20 +213,43 @@ class ScraperGuide(ScraperGeneric):
         """Canonical ZIM path of a guide, resolved once and cached."""
         if guideid in self.guide_paths:
             return self.guide_paths[guideid]
-        href = self.configuration.main_url.geturl() + f"/Guide/-/{guideid}"
-        try:
-            path = self.processor.normalize_href(href).removeprefix("/")
-        except Exception as exc:
-            logger.warning(f"Unable to resolve path of guide {guideid}: {exc}")
-            self.unresolved_guideinfo.add(guideid)
-            return None
-        # The un-redirected URL is not a real entry path: never hand it out.
-        if path == f"Guide/-/{guideid}":
-            logger.debug(f"Guide {guideid} was not redirected to a slug path")
-            self.unresolved_guideinfo.add(guideid)
+        path = self._fetch_guide_page(guideid)[0]
+        if path is None:
             return None
         self.guide_paths[guideid] = path
         return path
+
+    def _fetch_guide_page(self, guideid: str) -> tuple[str | None, Any | None]:
+        """Final slug path and parsed page of a guide, from a single request.
+
+        ``/Guide/-/<id>`` redirects to the slug path, so one GET yields both the
+        canonical path and the markup the step bullets are learned from. The result
+        is cached, so a guide costs at most one request however many times it is
+        referenced.
+        """
+        if guideid in self.guide_pages:
+            return self.guide_pages[guideid]
+        linked_path = self.guide_paths.get(guideid)
+        request_path = f"/Guide/-/{guideid}"
+        try:
+            soup, paths = self.client.get_soup(request_path)
+        except Exception as exc:
+            logger.warning(f"Unable to fetch guide {guideid}: {exc}")
+            self.unresolved_guideinfo.add(guideid)
+            self.guide_pages[guideid] = (linked_path, None)
+            return self.guide_pages[guideid]
+
+        # Followed redirects end with the canonical path (unquoted, no leading slash).
+        unredirected = f"Guide/-/{guideid}"
+        path = paths[-1] if paths else unredirected
+        if path == unredirected:
+            logger.debug(f"Guide {guideid} was not redirected to a slug path")
+            if linked_path is None:
+                self.unresolved_guideinfo.add(guideid)
+            self.guide_pages[guideid] = (linked_path, soup)
+            return self.guide_pages[guideid]
+        self.guide_pages[guideid] = (linked_path or path, soup)
+        return self.guide_pages[guideid]
 
     def get_guide_link_from_obj(self, guide: dict[str, Any]) -> str:
         if "guideid" not in guide or not guide["guideid"]:
@@ -347,40 +515,33 @@ class ScraperGuide(ScraperGeneric):
                         )
                     )
             for line in step["lines"]:
-                if line["bullet"] not in [
-                    "black",
-                    "red",
-                    "orange",
-                    "yellow",
-                    "green",
-                    "blue",
-                    "light_blue",
-                    "violet",
-                    "icon_note",
-                    "icon_caution",
-                    "icon_caution",
-                    "icon_reminder",
-                ]:
+                if not isinstance(line.get("bullet"), str):
                     raise UnexpectedDataKindExceptionError(
-                        "Unrecognized bullet '{}' in step {} of guide {}".format(
-                            line["bullet"],
+                        "Missing bullet in step {} of guide {}".format(
                             step["stepid"],
                             guide_content["guideid"],
                         )
                     )
-        guide_rendered = self.guide_template.render(
-            guide=guide_content,
-            label=GUIDE_LABELS[self.configuration.lang_code],
-            metadata=self.metadata,
-        )
-
-        guide_path = self._resolve_guide_path(guide_content["guideid"])
+        guide_path, guide_soup = self._fetch_guide_page(guide_content["guideid"])
         if guide_path is None:
             # Raised so scrape_items records the guide as errored rather than
             # writing a page at a path no link can point to.
             raise UnexpectedDataKindExceptionError(
                 f"Unable to resolve ZIM path for guide {guide_content['guideid']}"
             )
+        self._discover_icons(guide_soup, guide_content)
+        icons = self._icons_markup()
+        guide_rendered = self.guide_template.render(
+            guide=guide_content,
+            label=GUIDE_LABELS[self.configuration.lang_code],
+            metadata=self.metadata,
+            bullet_icons=icons,
+            badge_icons={
+                key: value["svg"]
+                for key, value in icons.items()
+                if key.startswith("guide-")
+            },
+        )
         self.processor.add_html_item(
             path=guide_path,
             title=guide_content["title"],
