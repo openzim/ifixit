@@ -273,6 +273,9 @@ class IFixit2Zim:
             loader=FileSystemLoader(ROOT_DIR.joinpath("templates")),
             autoescape=select_autoescape(),
         )
+        # expose the language globally so that templates always emit the right
+        # lang="..." attribute, whatever the rendering call site passes
+        self.env.globals["lang"] = self.configuration.language.iso_639_1  # pyright: ignore[reportArgumentType]
 
         self.processor = Processor(
             lock=self.lock,
