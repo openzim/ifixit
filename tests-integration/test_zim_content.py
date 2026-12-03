@@ -74,6 +74,9 @@ def test_zim_content_static_pages(zim_fh: Archive, item_path: str):
         pytest.param("assets/customZimHelpers-1.js", "text/javascript", id="js"),
         pytest.param("assets/footer.css", "text/css", id="css"),
         pytest.param("assets/NoImage_300x225.jpg", "image/jpeg", id="no-image"),
+        pytest.param("favicon.png", "image/png", id="favicon"),
+        pytest.param("apple-touch-icon.png", "image/png", id="apple-touch-icon"),
+        pytest.param("favicon.ico", "image/png", id="favicon-ico"),
     ],
 )
 def test_zim_content_assets(zim_fh: Archive, item_path: str, expected_mimetype: str):

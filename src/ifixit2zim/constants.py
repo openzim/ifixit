@@ -919,7 +919,7 @@ class Configuration:
     main_url: urllib.parse.ParseResult
 
     # customization
-    icon: str
+    icon: str | None
     categories: set[str]
     no_category: bool
     guides: set[str]

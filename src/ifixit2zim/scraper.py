@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from schedule import every
 from zimscraperlib.image.transformation import resize_image
-from zimscraperlib.inputs import compute_descriptions
+from zimscraperlib.inputs import compute_descriptions, handle_user_provided_file
 from zimscraperlib.zim.creator import Creator
 from zimscraperlib.zim.metadata import (
     CreatorMetadata,
@@ -182,6 +182,27 @@ class IFixit2Zim:
             with self.lock:
                 self.creator.add_item_for(path=path, fpath=fpath)
 
+        for size, name in (
+            (32, "favicon.png"),
+            (32, "favicon.ico"),
+            (180, "apple-touch-icon.png"),
+        ):
+            dst = io.BytesIO()
+            resize_image(
+                src=self.illustration_fpath,
+                dst=dst,
+                width=size,
+                height=size,
+                method="thumbnail",
+            )
+            with self.lock:
+                self.creator.add_item_for(
+                    path=name,
+                    content=dst.getvalue(),
+                    mimetype="image/png",
+                    is_front=False,
+                )
+
     def setup(self) -> None:
         # order matters are there are references between them
 
@@ -196,10 +217,15 @@ class IFixit2Zim:
             prefix="IMG-T-",
         )
 
-        src_illus_fpath = pathlib.Path(ROOT_DIR.joinpath("assets", "illustration.png"))
+        self.illustration_fpath = handle_user_provided_file(
+            source=self.configuration.icon,
+            in_dir=self.configuration.build_path,
+            nocopy=True,
+        ) or ROOT_DIR.joinpath("assets", "illustration.png")
+
         dst = io.BytesIO()
         resize_image(
-            src=src_illus_fpath,
+            src=self.illustration_fpath,
             dst=dst,
             width=48,
             height=48,
