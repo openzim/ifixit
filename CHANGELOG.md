@@ -66,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Percent-encode page path values so characters like `"` cannot terminate HTML attributes
   or the processor's `href` regex (#159)
 - Use `--icon` for the ZIM illustration and favicons when provided (#90)
+- Use configured language iso 639-1 code as HTML `lang` attribute (#163)
 
 
 

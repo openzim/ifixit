@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!--[if IE 8 ]>   <html class="lt-ie10 lt-ie9 ie8" lang="fr" xmlns:fb="http://ogp.me/ns/fb#"><![endif]-->
-<!--[if IE 9 ]>   <html class="lt-ie10 ie9" lang="fr" xmlns:fb="http://ogp.me/ns/fb#"><![endif]-->
+<!--[if IE 8 ]>   <html class="lt-ie10 lt-ie9 ie8" lang="{{ lang }}" xmlns:fb="http://ogp.me/ns/fb#"><![endif]-->
+<!--[if IE 9 ]>   <html class="lt-ie10 ie9" lang="{{ lang }}" xmlns:fb="http://ogp.me/ns/fb#"><![endif]-->
 <!--[if (gte IE 10)|!(IE)]><!-->
 <html dir="ltr" xmlns:fb="http://ogp.me/ns/fb#" slick-uniqueid="3" class="csspositionsticky"
-    style="--chakra-ui-color-mode: light;" data-theme="light" lang="fr">
+    style="--chakra-ui-color-mode: light;" data-theme="light" lang="{{ lang }}">
 <!--<![endif]-->
 
 <head>
@@ -39,7 +39,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{rel_prefix}}apple-touch-icon.png">
     <link rel="shortcut icon" type="image/x-icon" href="{{rel_prefix}}favicon.ico">
 </head>
-<body class="page-background-gradient fr responsive {% if bodyFullWidth %}fullWidth{% endif %} user-guide chakra-ui-light">
+<body class="page-background-gradient {{ lang }} responsive {% if bodyFullWidth %}fullWidth{% endif %} user-guide chakra-ui-light">
     <div id="background">
         {% block content %}{% endblock %}
         <div class="clearer"></div>
