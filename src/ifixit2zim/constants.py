@@ -13,6 +13,12 @@ DEFAULT_HOMEPAGE = "Main-Page"
 UNKNOWN_LOCALE = "unknown"
 UNKNOWN_TITLE = "unknown_title"
 
+# Guides with one of these flags are still added to the ZIM, so links to them
+# keep working, but they are not shown in the search suggestions (#103)
+HIDDEN_GUIDE_FLAGS = frozenset(
+    {"GUIDE_PREREQ_ONLY", "GUIDE_DELETE", "GUIDE_IN_PROGRESS"}
+)
+
 # Dynamic pages (e.g. unavailable_offline) receive their value through a
 # magic anchor because query strings are not reliably handled by all readers.
 DYNAMIC_PAGE_ANCHOR = "url"
