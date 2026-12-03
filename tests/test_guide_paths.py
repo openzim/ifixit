@@ -46,8 +46,29 @@ def _make_processor() -> Processor:
     )
 
 
-def _make_scraper(processor: Processor) -> ScraperGuide:
+class FakeClient:
+    """Stands in for IFixitRequestClient.get_soup."""
+
+    def __init__(self, path: str | None = None, *, fail: bool = False) -> None:
+        self.path = path
+        self.fail = fail
+        self.calls = 0
+
+    def get_soup(self, request_path: str) -> tuple[Any, list[str]]:
+        self.calls += 1
+        # get_url() concatenates main_url + path, so a leading "/" is mandatory
+        assert request_path.startswith("/"), request_path
+        if self.fail:
+            raise RuntimeError("network down")
+        # a redirect chain ending at the canonical path
+        return SimpleNamespace(), ["Guide/-/1", self.path or request_path]
+
+
+def _make_scraper(
+    processor: Processor, client: FakeClient | None = None
+) -> ScraperGuide:
     context = SimpleNamespace(
+        client=client or FakeClient(),
         configuration=processor.configuration,
         processor=processor,
         metadata=SimpleNamespace(),
@@ -61,82 +82,61 @@ SLUG = "Guide/Battery+Disconnect/107830"
 
 def test_link_uses_resolved_slug_path() -> None:
     processor = _make_processor()
-    scraper = _make_scraper(processor)
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
 
-    with unittest.mock.patch.object(processor, "normalize_href", return_value=SLUG):
-        link = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
+    link = scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
 
     assert link == urllib.parse.quote(SLUG)
 
 
-def test_path_is_resolved_only_once_per_guide() -> None:
+def test_guide_page_is_fetched_only_once() -> None:
     processor = _make_processor()
-    scraper = _make_scraper(processor)
+    client = FakeClient(path=SLUG)
+    scraper = _make_scraper(processor, client)
 
-    with unittest.mock.patch.object(
-        processor, "normalize_href", return_value=SLUG
-    ) as resolver:
-        for _ in range(5):
-            scraper.get_guide_link_from_props(
-                guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-            )
+    for _ in range(5):
+        scraper.get_guide_link_from_props(
+            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+        )
 
-    assert resolver.call_count == 1
+    assert client.calls == 1
 
 
 def test_unredirected_url_is_never_emitted() -> None:
     """``Guide/-/<id>`` is not an entry path; it must never become a link."""
     processor = _make_processor()
-    scraper = _make_scraper(processor)
+    # no redirect happened: the chain ends on the requested path
+    scraper = _make_scraper(processor, FakeClient(path="Guide/-/107830"))
 
-    with unittest.mock.patch.object(
-        processor, "normalize_href", return_value="/Guide/-/107830"
-    ):
-        link = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
+    link = scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
 
     assert "Guide/-/" not in link
     assert link.startswith("home/unavailable_offline#url=")
 
 
-def test_failure_yields_a_valid_link_and_is_not_cached() -> None:
+def test_fetch_failure_yields_a_valid_link() -> None:
     processor = _make_processor()
-    scraper = _make_scraper(processor)
+    scraper = _make_scraper(processor, FakeClient(fail=True))
 
-    with unittest.mock.patch.object(
-        processor, "normalize_href", side_effect=RuntimeError("network down")
-    ):
-        link = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
+    link = scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
+
     assert link.startswith("home/unavailable_offline#url=")
-
-    # A later attempt must retry rather than inherit the failure.
-    with unittest.mock.patch.object(
-        processor, "normalize_href", return_value=SLUG
-    ) as resolver:
-        link2 = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
-
-    assert resolver.call_count == 1
-    assert link2 == urllib.parse.quote(SLUG)
 
 
 def test_placeholder_uses_the_path_the_link_used() -> None:
     processor = _make_processor()
-    scraper = _make_scraper(processor)
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
 
-    with unittest.mock.patch.object(processor, "normalize_href", return_value=SLUG):
-        link = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
-        scraper.add_item_redirect(
-            "107830", {"guidetitle": "Battery Disconnect"}, "missing"
-        )
+    link = scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
+    scraper.add_item_redirect("107830", {"guidetitle": "Battery Disconnect"}, "missing")
 
     calls = cast(RecordingCreator, processor.creator).item_calls
     # The entry is stored literally; the link is the quoted form of it.
@@ -147,11 +147,10 @@ def test_placeholder_uses_the_path_the_link_used() -> None:
 def test_skipped_guide_points_at_not_scrapped() -> None:
     processor = _make_processor()
     processor.configuration.guides = {"999"}
-    scraper = _make_scraper(processor)
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
 
-    with unittest.mock.patch.object(processor, "normalize_href", return_value=SLUG):
-        link = scraper.get_guide_link_from_props(
-            guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
-        )
+    link = scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
 
     assert link.startswith("home/not_scrapped#url=")

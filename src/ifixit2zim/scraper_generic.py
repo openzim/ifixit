@@ -285,24 +285,25 @@ class ScraperGeneric(ABC):
                 )
                 self.add_item_error_redirect(item_key, item_data)
             finally:
+                nb_total_items = len(self.expected_items_keys) + len(
+                    self.unexpected_items_keys
+                )
+                nb_missing_items = len(self.missing_items_keys)
                 if (
-                    len(self.missing_items_keys)
-                    * 100
-                    / (len(self.expected_items_keys) + len(self.unexpected_items_keys))
+                    nb_missing_items * 100 / nb_total_items
                     > self.configuration.max_missing_items_percent
                 ):
                     raise FinalScrapingFailureError(
                         f"Too many {self.get_items_name()}s found missing: "
-                        f"{len(self.missing_items_keys)}"
+                        f"{nb_missing_items}/ {nb_total_items} "
                     )
+                nb_error_items = len(self.error_items_keys)
                 if (
-                    len(self.error_items_keys)
-                    * 100
-                    / (len(self.expected_items_keys) + len(self.unexpected_items_keys))
+                    nb_error_items * 100 / nb_total_items
                     > self.configuration.max_error_items_percent
                 ):
                     raise FinalScrapingFailureError(
                         f"Too many {self.get_items_name()}s failed to be processed: "
-                        f"{len(self.error_items_keys)}"
+                        f"{nb_error_items} / {nb_total_items}"
                     )
                 num_items += 1

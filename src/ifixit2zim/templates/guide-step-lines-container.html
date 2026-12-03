@@ -1,20 +1,9 @@
 <div class="row step-lines-container">
     <ul class="step-lines">
         {% for line in step['lines'] %}
-        {% if line['bullet'] == 'icon_caution' %}
-        <li class="level-{{line['level']}} bullet-line-icon-caution">
-            <div class="bullet bulletIcon ico-step-icon-caution"></div>
-            {% elif line['bullet'] == 'icon_note' %}
-        <li class="level-{{line['level']}} bullet-line-icon-note">
-            <div class="bullet bulletIcon ico-step-icon-note"></div>
-            {% elif line['bullet'] == 'icon_reminder' %}
-        <li class="level-{{line['level']}} bullet-line-icon-reminder">
-            <div class="bullet bulletIcon ico-step-icon-reminder"></div>
-            {% else %}
-        <li class="level-{{line['level']}}">
-            <div class="fa fa-circle bullet bullet_{{line['bullet']}}">
-            </div>
-            {% endif %}
+        {% set bullet = bullet_icons.get(line['bullet']) %}
+        <li class="level-{{line['level']}}{{ (' ' + bullet['li_class']) if bullet and bullet['li_class'] else '' }}">
+            {% if bullet %}<{{ bullet['tag'] }} class="{{ bullet['class'] }}">{{ bullet['svg'] | safe }}</{{ bullet['tag'] }}>{% endif %}
             <p>{{line['text_rendered'] | cleanup_rendered_content(rel_prefix) | safe}}</p>
             <div class="clearer"></div>
         </li>

@@ -120,6 +120,7 @@
                   class="flex items-center gap-1 px-1.5 py-1 leading-[18px] rounded border font-medium text-[13px] sm:text-sm whitespace-nowrap bg-gray-100 border-gray-300 text-gray-700"
                   title="Time required"
                 >
+                  {{ badge_icons.get('guide-time-required', '') | safe }}
                   <span class="sr-only">{{ label['time_required'] }}:</span>
                   <span class="guide-time-required">{{ guide['time_required'] }}</span>
                 </div>
@@ -129,6 +130,7 @@
                   class="flex items-center gap-1 px-1.5 py-1 leading-[18px] rounded border font-medium text-[13px] sm:text-sm whitespace-nowrap bg-gray-100 border-gray-300 text-gray-700 guide-difficulty guide-difficulty-{{ guide['difficulty_class'] | replace('difficulty-', '') }}"
                   title="Difficulty rating: {{ guide['difficulty'] }}"
                 >
+                  {{ badge_icons.get('guide-difficulty-' ~ (guide['difficulty_class'] | replace('difficulty-', ''))) | safe }}
                   <span class="sr-only">{{ label['difficulty'] }}:</span>
                   {{ guide['difficulty'] }}
                 </div>

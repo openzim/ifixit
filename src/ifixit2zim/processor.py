@@ -51,6 +51,7 @@ class Processor:
         self.null_categories: set[str] = set()
         self.ifixit_external_content: set[str] = set()
         self.final_hrefs: dict[str, str] = {}
+        self.sprite_cache: dict[str, str] = {}
         self.lock = lock
         self.configuration = configuration
         self.creator = creator
@@ -230,9 +231,17 @@ class Processor:
         r"<iframe[^>]*?src\s*=\s*[\"'](?P<iframe_url>[^\"']*?)[\"']"
         r"[^>]*>[\s\S]*?</iframe>"
     )
+    # Next.js icon sprite reference, e.g. <use href="/_next/charge/icons/...#id">.
+    # These are sprite fragments, not navigable pages, so they must never be
+    # rewritten to the external-content placeholder; they are inlined instead.
+    gbl_use_regex = (
+        r"<use(?P<use_before>[^>]*?)\s+href\s*=\s*[\"']"
+        r"(?P<use_url>[^\"']*_next/charge/icons/[^\"']*)[\"']"
+        r"(?P<use_after>[^>]*?)/?>"
+    )
     gbl_regex = re.compile(
         f"{gbl_image_regex}|{gbl_href_regex}|{gbl_youtube_regex}|{gbl_bgd_image_regex}"
-        f"|{gbl_video_regex}|{gbl_iframe_regex}"
+        f"|{gbl_video_regex}|{gbl_iframe_regex}|{gbl_use_regex}"
     )
 
     href_anchor_regex = r"^(?P<anchor>#.*)$"
@@ -475,6 +484,56 @@ class Processor:
             f'">External content</a>'
         )
 
+    def inline_sprite(self, url: str, sprite_id: str) -> str:
+        """Inline content of a Next.js icon sprite fragment"""
+        sprite_url = urllib.parse.urljoin(self.configuration.main_url.geturl(), url)
+        cache_key = f"{sprite_url}#{sprite_id}"
+        if cache_key not in self.sprite_cache:
+            self.sprite_cache[cache_key] = self._extract_symbol(sprite_url, sprite_id)
+        return self.sprite_cache[cache_key]
+
+    def _extract_symbol(self, sprite_url: str, sprite_id: str) -> str:
+        """Markup for one sprite fragment, including its viewBox when present."""
+        try:
+            response = requests.get(sprite_url, timeout=10)
+            response.raise_for_status()
+            content = response.text
+        except Exception as exc:
+            logger.warning(f"Unable to fetch icon sprite {sprite_url}: {exc}")
+            return ""
+        match = re.search(
+            r'<symbol[^>]*id="' + re.escape(sprite_id) + r'"[^>]*>(.*?)</symbol>',
+            content,
+            re.DOTALL,
+        )
+        if match:
+            body = match.group(1).strip()
+            viewbox = re.search(
+                r'<symbol[^>]*id="'
+                + re.escape(sprite_id)
+                + r'"[^>]*?\bviewBox="([^"]+)"',
+                content,
+            )
+            if viewbox:
+                return (
+                    '<svg viewBox="'
+                    f'{viewbox.group(1)}" width="1em" height="1em" '
+                    f'fill="currentColor">{body}</svg>'
+                )
+            return f'<svg width="1em" height="1em" fill="currentColor">{body}</svg>'
+        inner = re.search(r"<svg[^>]*>(.*)</svg>", content, re.DOTALL)
+        return inner.group(1).strip() if inner else ""
+
+    def _process_use(self, match: re.Match[str]) -> str:
+        """Replace a Next.js sprite reference by the icon markup itself."""
+        use_url = match.group("use_url")
+        sprite_id = urllib.parse.urldefrag(use_url).fragment
+        inlined = self.inline_sprite(use_url, sprite_id) if sprite_id else ""
+        if not inlined:
+            # Unresolvable icon: emit nothing rather than a broken reference.
+            return ""
+        return inlined
+
     def _process_gbl_regex(self, match: re.Match[str], rel_prefix: str) -> str:
         if match.group("image_url"):
             return (
@@ -492,6 +551,8 @@ class Processor:
             return self._process_bgdimgurl(match=match, rel_prefix=rel_prefix)
         if match.group("videostuff"):
             return self._process_video()
+        if match.group("use_url"):
+            return self._process_use(match)
         if match.group("iframe_url"):
             return self._process_iframe(match=match, rel_prefix=rel_prefix)
         raise Exception("Unsupported match in cleanup_rendered_content")
