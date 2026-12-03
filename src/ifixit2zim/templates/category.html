@@ -158,10 +158,11 @@
                 {% endfor %}
 
                 {% if related.troubleshooting | length > 0 %}
+                {% set troubleshooting_href = (category['related_wikis'] | get_troubleshooting_index_path(category['title'])) | urlencode_path %}
                 <div class="subcategorySection">
                     <div class="wiki-section-heading">
                         <h2 id="Section_Troubleshooting" class="js-dynamic-toc-section">
-                            <a {{('href="/Troubleshooting/' + category['title'].replace(' ', '_') + '"') | cleanup_rendered_content(rel_prefix) | safe}}>{{label['troubleshooting']}}</a>
+                            <a {{ ('href="/' + troubleshooting_href + '"') | cleanup_rendered_content(rel_prefix) | safe }}>{{label['troubleshooting']}}</a>
                         </h2>
                     </div>
                     <div class="grid">
@@ -176,7 +177,7 @@
                         {% endfor %}
                     </div>
                     <div class="seeAllLink">
-                        <a {{('href="/Troubleshooting/' + category['title'].replace(' ', '_') + '"') | cleanup_rendered_content(rel_prefix) | safe}}>View
+                        <a {{ ('href="/' + troubleshooting_href + '"') | cleanup_rendered_content(rel_prefix) | safe }}>View
                             common problems<i class="svg-icon"
                                 style="width: 16px; height: 16px; display: inline-flex;"><svg width="16" height="16"
                                     xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"

@@ -48,7 +48,11 @@ from ifixit2zim.scraper_item import ScraperItem
 from ifixit2zim.scraper_user import ScraperUser
 from ifixit2zim.scraper_wiki import ScraperWiki
 from ifixit2zim.shared import logger
-from ifixit2zim.utils import IFixitRequestClient, get_kiwix_storage_client
+from ifixit2zim.utils import (
+    IFixitRequestClient,
+    get_kiwix_storage_client,
+    quote_path_value,
+)
 
 LOCALE_LOCK = threading.Lock()
 
@@ -321,6 +325,9 @@ class IFixit2Zim:
         filters["get_info_link_from_props"] = self.scraper_info.get_info_link_from_props
         filters["get_wiki_link_from_obj"] = self.scraper_wiki.get_wiki_link_from_obj
         filters["get_wiki_link_from_props"] = self.scraper_wiki.get_wiki_link_from_props
+        filters["get_troubleshooting_index_path"] = (
+            self.scraper_wiki.get_troubleshooting_index_path
+        )
         filters["get_user_link_from_obj"] = self.scraper_user.get_user_link_from_obj
         filters["get_user_link_from_props"] = self.scraper_user.get_user_link_from_props
         filters["get_item_link_from_obj"] = self.scraper_item.get_item_link_from_obj
@@ -334,6 +341,7 @@ class IFixit2Zim:
         filters["get_image_path"] = self.processor.get_image_path
         filters["get_image_url"] = self.processor.get_image_url
         filters["cleanup_rendered_content"] = self.processor.cleanup_rendered_content
+        filters["urlencode_path"] = quote_path_value
         filters["get_timestamp_day_rendered"] = (
             self.processor.get_timestamp_day_rendered
         )
