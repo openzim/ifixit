@@ -27,6 +27,7 @@ class ScraperGeneric(ABC):
     item_links: dict[str, set[str]]
     missing_items_keys: set[str]
     error_items_keys: set[str]
+    emitted_paths: dict[str, str]
 
     def __init__(self, context: Context) -> None:
         self.context = context
@@ -36,6 +37,31 @@ class ScraperGeneric(ABC):
         self.item_links = {}
         self.missing_items_keys = set()
         self.error_items_keys = set()
+        # Resolved ZIM path -> key of the item which provides it. Distinct items can
+        # resolve to the same path (an alias redirecting to a canonical page), so an
+        # item whose path is already provided is skipped instead of written twice.
+        self.emitted_paths: dict[str, str] = {}
+
+    def claim_path(self, path: str, item_key: str) -> bool:
+        """Register ``path`` as provided by ``item_key``.
+
+        Returns ``True`` if this item is the first to provide the path (it should be
+        written) and ``False`` if another item already provides it (the write must be
+        skipped to avoid a duplicate dirent in the ZIM).
+
+        Aliases resolving to the same page are skipped here rather than detected upfront
+        because the canonical path is only known after following the redirect, i.e. when
+        the item is actually scraped.
+        """
+        owner = self.emitted_paths.setdefault(path, item_key)
+        if owner != item_key:
+            logger.warning(
+                f"Skipping {self.get_items_name()} {item_key}: path '{path}' is "
+                f"already provided by {owner}"
+            )
+            self.forget_item_links(item_key)
+            return False
+        return True
 
     @property
     def configuration(self) -> Configuration:
@@ -144,6 +170,8 @@ class ScraperGeneric(ABC):
         URL. A real HTML page can redirect to the placeholder with the original
         URL stored in a magic anchor instead.
         """
+        if not self.claim_path(path, kind):
+            return
         root_prefix = "../" * path.count("/")
         target = build_dynamic_page_link(kind, value, root_prefix)
         content = self.env.get_template("redirect.html").render(
@@ -163,6 +191,10 @@ class ScraperGeneric(ABC):
         """Remember the local path under which an item has been linked."""
         self.item_links.setdefault(str(item_key), set()).add(link_path)
 
+    def forget_item_links(self, item_key: str | int) -> None:
+        """Drop links recorded for an item which is already provided in the ZIM."""
+        self.item_links.pop(str(item_key), None)
+
     def add_redirects_for_unscrapped_items(self) -> None:
         """Point links of items left in the queue to ``home/not_scrapped``."""
         remaining = self.items_queue.qsize()
@@ -170,7 +202,10 @@ class ScraperGeneric(ABC):
             return
 
         redirects = 0
-        seen_paths: set[str] = set()
+        # Skip paths already written as a real page: the leftover links can point at
+        # a path another item already provides, and rewriting it would
+        # raise a duplicate-dirent error.
+        seen_paths: set[str] = set(self.emitted_paths)
         while not self.items_queue.empty():
             item = self.items_queue.get(block=False)
             for link_path in self.item_links.pop(item["key"], ()):
@@ -220,6 +255,7 @@ class ScraperGeneric(ABC):
         logger.debug(f"Processing {self.get_items_name()} {item_key}")
 
         self.process_one_item(item_key, item_data, item_content)
+        self.forget_item_links(item_key)
 
     def scrape_items(self) -> None:
         logger.info(

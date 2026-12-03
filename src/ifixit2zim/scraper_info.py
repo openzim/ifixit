@@ -135,12 +135,14 @@ class ScraperInfo(ScraperGeneric):
 
     def process_one_item(
         self,
-        item_key: str,  # noqa: ARG002
+        item_key: str,
         item_data: dict[str, Any],  # noqa: ARG002
         item_content: Any,
     ) -> None:
         info_wiki_content = item_content
         info_path = self._build_info_path(info_wiki_content["title"])
+        if not self.claim_path(info_path, item_key):
+            return
 
         info_wiki_rendered = self.info_template.render(
             info_wiki=info_wiki_content,

@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their images are downloaded and embedded in the ZIM instead of being left as
   absolute URLs (#145)
 - Fix dangling links by making guides and user ZIM paths match how entries are stored (#146)
+- Deduplicate info pages by resolved ZIM paths (#153)
 
 
 
