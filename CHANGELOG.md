@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scrape and render parts/tools pages using items wiki (#17)
 - Add an integration test suite that scrapes a small part of iFixit, checks the ZIM
   with zimcheck and runs in the Tests workflow and every day (#121)
+- Add `--api-key` flag to authenticate iFixit API requests with a Bearer token (#127)
 
 ### Changed
 

@@ -927,6 +927,7 @@ class Configuration:
     # performances
     s3_url_with_credentials: str | None
     request_timeout: float
+    api_key: str | None
 
     # error handling
     max_missing_items_percent: int
