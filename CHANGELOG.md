@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an integration test suite that scrapes a small part of iFixit, checks the ZIM
   with zimcheck and runs in the Tests workflow and every day (#121)
 - Add `--api-key` flag to authenticate iFixit API requests with a Bearer token (#127)
+- Add favicon.ico, favicon.png and apple-touch-icon.png to the ZIM and link them from all pages (#90)
 
 ### Changed
 
@@ -64,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Inline Next.js icon sprites into ZIM instead of routing them to external content (#152)
 - Percent-encode page path values so characters like `"` cannot terminate HTML attributes
   or the processor's `href` regex (#159)
+- Use `--icon` for the ZIM illustration and favicons when provided (#90)
 
 
 
