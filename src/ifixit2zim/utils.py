@@ -264,7 +264,12 @@ class IFixitRequestClient:
     def get_api_content(self, path: str, **params: Any) -> Any:
         full_path = self.get_url(API_PREFIX + path, **params)
         logger.debug(f"Retrieving {full_path}")
-        response = requests.get(full_path, timeout=self.configuration.request_timeout)
+        headers: dict[str, Any] = {}
+        if self.configuration.api_key:
+            headers["Authorization"] = f"Bearer {self.configuration.api_key}"
+        response = requests.get(
+            full_path, headers=headers, timeout=self.configuration.request_timeout
+        )
         json_data = (
             response.json()
             if response and response.status_code == HTTPStatus.OK

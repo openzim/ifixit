@@ -112,6 +112,13 @@
       "description": "Add this delay (seconds) before each API query (!= calls) to please iFixit servers. Can be fractions. Defaults to 0: no delay",
       "min": 0
     },
+    "api_key": {
+      "type": "string",
+      "secret": true,
+      "required": false,
+      "title": "API Key",
+      "description": "iFixit API key used to authenticate API requests"
+    },
     "cdn_delay": {
       "type": "float",
       "required": false,

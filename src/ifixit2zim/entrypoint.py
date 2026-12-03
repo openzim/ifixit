@@ -163,6 +163,13 @@ def main():
     )
 
     parser.add_argument(
+        "--api-key",
+        help="iFixit API key to authenticate API requests",
+        dest="api_key",
+        default=None,
+    )
+
+    parser.add_argument(
         "--skip-checks",
         help="[dev] Don't perform Integrity Checks on start",
         default=False,
