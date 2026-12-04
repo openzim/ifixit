@@ -46,6 +46,13 @@ def _make_processor() -> Processor:
     )
 
 
+class FakeSoup:
+    """Stand-in for a parsed guide page; no icon sprites to learn here."""
+
+    def select(self, _selector: str) -> list[Any]:
+        return []
+
+
 class FakeClient:
     """Stands in for IFixitRequestClient.get_soup."""
 
@@ -61,7 +68,7 @@ class FakeClient:
         if self.fail:
             raise RuntimeError("network down")
         # a redirect chain ending at the canonical path
-        return SimpleNamespace(), ["Guide/-/1", self.path or request_path]
+        return FakeSoup(), ["Guide/-/1", self.path or request_path]
 
 
 def _make_scraper(
