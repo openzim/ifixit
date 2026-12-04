@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # vim: ai ts=4 sts=4 et sw=4 nu
 
-import hashlib
 import io
 import pathlib
 import re
@@ -16,6 +15,7 @@ from PIL import Image
 from zimscraperlib.download import stream_file
 from zimscraperlib.image.optimization import OptimizeWebpOptions, optimize_webp
 from zimscraperlib.zim.creator import Creator
+from zimscraperlib.zim.dedup import Deduplicator
 
 from ifixit2zim.constants import IMAGES_ENCODER_VERSION, Configuration
 from ifixit2zim.executor import Executor
@@ -39,10 +39,11 @@ class Imager:
         self.aborted = False
         # list of source URLs that we've processed and added to ZIM
         self.handled: set[str] = set()
-        self.dedup_items: dict[bytes, str] = {}
         self.img_executor = img_executor
         self.lock = lock
         self.creator = creator
+        self.deduplicator = Deduplicator(creator)
+        self.deduplicator.filters.append(re.compile(r"^images/"))
         self.client = client
         self.configuration = configuration
 
@@ -122,27 +123,13 @@ class Imager:
 
         return path
 
-    def check_for_duplicate(self, path: str, content: bytes) -> str | None:
-        digest = hashlib.sha256(content).digest()
-        if digest in self.dedup_items:
-            return self.dedup_items[digest]
-        self.dedup_items[digest] = path
-        return None
-
     def add_image_to_zim(self, path: str, content: bytes, mimetype: str) -> None:
-        duplicate_path = self.check_for_duplicate(path, content)
         with self.lock:
-            if duplicate_path:
-                self.creator.add_redirect(
-                    path=path,
-                    target_path=duplicate_path,
-                )
-            else:
-                self.creator.add_item_for(
-                    path=path,
-                    content=content,
-                    mimetype=mimetype,
-                )
+            self.deduplicator.add_item_for(
+                path=path,
+                content=content,
+                mimetype=mimetype,
+            )
 
     def add_missing_image_to_zim(self, path: str) -> None:
         with self.lock:

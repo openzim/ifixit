@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only install necessary apt packages needed by zimscraperlib at runtime (#95)
 - Do not show guides flagged as prerequisite-only, in progress or for deletion
   review in search suggestions (#103)
+- Use zimscraperlib `Deduplicator` to deduplicate images (#60)
 
 ### Fixed
 
