@@ -35,6 +35,9 @@
 
     {% block specific_head %}{% endblock %}
 
+    <!-- must stay after every other stylesheet: overrides them in dark mode -->
+    <link type="text/css" href="{{rel_prefix}}assets/theme.css" rel="stylesheet" as="style">
+
     <link rel="icon" type="image/png" sizes="32x32" href="{{rel_prefix}}favicon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="{{rel_prefix}}apple-touch-icon.png">
     <link rel="shortcut icon" type="image/x-icon" href="{{rel_prefix}}favicon.ico">
