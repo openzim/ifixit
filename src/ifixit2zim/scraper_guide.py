@@ -60,21 +60,20 @@ class ScraperGuide(ScraperGeneric):
         self.item_reference_recorder: (
             Callable[[str, str | None, str, str], None] | None
         ) = None
-        # guide id -> canonical ZIM path, resolved once per guide
-        self.guide_paths: dict[str, str] = {}
         # guides whose path could not be resolved
         self.unresolved_guideinfo: set[str] = set()
         # key -> how its icon is placed, learned from scraped guides. Keys are the
-        # API bullet value for step bullets and the badge CSS class for badges.
+        # API bullet value for step bullets (plain or icon) and the badge CSS class
+        # for badges.
         self.icon_markup: dict[str, IconMarkup] = {}
-        # guide id -> (slug path, parsed page), from a single fetched request
-        self.guide_pages: dict[str, tuple[str | None, Any | None]] = {}
+        # guide id -> canonical ZIM path, or None when no slug could be resolved.
+        self.guide_pages: dict[str, str | None] = {}
 
     def setup(self) -> None:
         self.guide_template = self.env.get_template("guide.html")
 
-    def _discover_icons(self, soup: Any, guide_content: dict[str, Any]) -> None:
-        """Learn from the fetched page how each icon we render is placed.
+    def _learn_icons(self, soup: Any) -> None:
+        """Learn from a fetched page how the icons we render are placed.
 
         Two kinds of keys are recorded in the same store:
 
@@ -85,18 +84,17 @@ class ScraperGuide(ScraperGeneric):
         """
         if soup is None:
             return
-        used_bullets = {
-            line["bullet"]
-            for step in guide_content.get("steps", [])
-            for line in step.get("lines", [])
-        }
-        seen_plain: IconMarkup | None = None
 
         for holder in soup.select("svg:has(use[href*='/_next/charge/icons/'])"):
             parent = holder.parent
             if parent is None:
                 continue
             classes = self._classes_of(parent)
+            tokens = classes.split()
+            badge_classes = [token for token in tokens if token.startswith("guide-")]
+            if "bullet" not in tokens and not badge_classes:
+                # Navigation and decorative icons are never rendered by us.
+                continue
             href = self._use_href(holder)
             if href is None:
                 continue
@@ -108,7 +106,6 @@ class ScraperGuide(ScraperGeneric):
                 svg_markup=self._clone_svg(holder, sprite),
                 tag=parent.name,
             )
-            tokens = classes.split()
 
             # Step bullets: map the rendered class back to the API bullet value.
             if "bullet" in tokens:
@@ -117,22 +114,24 @@ class ScraperGuide(ScraperGeneric):
                         key = "icon_" + token.removeprefix("bullet-line-icon-").replace(
                             "-", "_"
                         )
-                        if key in used_bullets:
-                            self.icon_markup[key] = markup
+                        self.icon_markup[key] = markup
                     elif token.startswith("bullet_"):
-                        # every plain colour shares one sprite
-                        seen_plain = seen_plain or markup
+                        self.icon_markup.setdefault(
+                            token.removeprefix("bullet_"), markup
+                        )
 
             # Guide badges: the most specific guide-* class identifies the badge, so
             # per-level ones (guide-difficulty-2, …) each keep their own icon.
-            badge_classes = [token for token in tokens if token.startswith("guide-")]
             if badge_classes:
                 self.icon_markup.setdefault(max(badge_classes, key=len), markup)
 
-        if seen_plain is not None:
-            for value in used_bullets:
-                if not value.startswith("icon_"):
-                    self.icon_markup.setdefault(value, seen_plain)
+    def _discover_icons(self, guide_content: dict[str, Any]) -> None:
+        """Report bullets whose icon markup could not be learned from the page."""
+        used_bullets = {
+            line["bullet"]
+            for step in guide_content.get("steps", [])
+            for line in step.get("lines", [])
+        }
         missing = sorted(used_bullets - self.icon_markup.keys())
         if missing:
             logger.debug(
@@ -211,45 +210,39 @@ class ScraperGuide(ScraperGeneric):
 
     def _resolve_guide_path(self, guideid: str) -> str | None:
         """Canonical ZIM path of a guide, resolved once and cached."""
-        if guideid in self.guide_paths:
-            return self.guide_paths[guideid]
-        path = self._fetch_guide_page(guideid)[0]
-        if path is None:
-            return None
-        self.guide_paths[guideid] = path
-        return path
+        return self._fetch_guide_page(guideid)
 
-    def _fetch_guide_page(self, guideid: str) -> tuple[str | None, Any | None]:
-        """Final slug path and parsed page of a guide, from a single request.
+    def _fetch_guide_page(self, guideid: str) -> str | None:
+        """Final slug path of a guide, from a single request.
 
         ``/Guide/-/<id>`` redirects to the slug path, so one GET yields both the
-        canonical path and the markup the step bullets are learned from. The result
-        is cached, so a guide costs at most one request however many times it is
+        canonical path and the markup the step bullets are learned from. The path is
+        cached, so a guide costs at most one request however many times it is
         referenced.
         """
         if guideid in self.guide_pages:
             return self.guide_pages[guideid]
-        linked_path = self.guide_paths.get(guideid)
         request_path = f"/Guide/-/{guideid}"
         try:
             soup, paths = self.client.get_soup(request_path)
         except Exception as exc:
             logger.warning(f"Unable to fetch guide {guideid}: {exc}")
             self.unresolved_guideinfo.add(guideid)
-            self.guide_pages[guideid] = (linked_path, None)
-            return self.guide_pages[guideid]
+            self.guide_pages[guideid] = None
+            return None
+
+        self._learn_icons(soup)
 
         # Followed redirects end with the canonical path (unquoted, no leading slash).
         unredirected = f"Guide/-/{guideid}"
         path = paths[-1] if paths else unredirected
         if path == unredirected:
             logger.debug(f"Guide {guideid} was not redirected to a slug path")
-            if linked_path is None:
-                self.unresolved_guideinfo.add(guideid)
-            self.guide_pages[guideid] = (linked_path, soup)
-            return self.guide_pages[guideid]
-        self.guide_pages[guideid] = (linked_path or path, soup)
-        return self.guide_pages[guideid]
+            self.unresolved_guideinfo.add(guideid)
+            self.guide_pages[guideid] = None
+            return None
+        self.guide_pages[guideid] = path
+        return path
 
     def get_guide_link_from_obj(self, guide: dict[str, Any]) -> str:
         if "guideid" not in guide or not guide["guideid"]:
@@ -522,14 +515,14 @@ class ScraperGuide(ScraperGeneric):
                             guide_content["guideid"],
                         )
                     )
-        guide_path, guide_soup = self._fetch_guide_page(guide_content["guideid"])
+        guide_path = self._fetch_guide_page(guide_content["guideid"])
         if guide_path is None:
             # Raised so scrape_items records the guide as errored rather than
             # writing a page at a path no link can point to.
             raise UnexpectedDataKindExceptionError(
                 f"Unable to resolve ZIM path for guide {guide_content['guideid']}"
             )
-        self._discover_icons(guide_soup, guide_content)
+        self._discover_icons(guide_content)
         icons = self._icons_markup()
         guide_rendered = self.guide_template.render(
             guide=guide_content,
