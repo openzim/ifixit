@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with zimcheck and runs in the Tests workflow and every day (#121)
 - Add `--api-key` flag to authenticate iFixit API requests with a Bearer token (#127)
 - Add favicon.ico, favicon.png and apple-touch-icon.png to the ZIM and link them from all pages (#90)
+- Add an integration test checking that every page sets an opaque background on
+  `body`, so pages stay readable whatever the reader background is (#112)
 
 ### Changed
 
