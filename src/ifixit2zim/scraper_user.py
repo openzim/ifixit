@@ -26,6 +26,9 @@ class ScraperUser(ScraperGeneric):
         usertitle: str,
         is_expected: bool,  # noqa: FBT001
     ) -> None:
+        # The API returns ids as int while links and --user values give strings:
+        # use one type so every title of a user ends up under the same key.
+        userid = str(userid)
         self.add_item_to_scrape(
             userid,
             {
@@ -55,7 +58,7 @@ class ScraperUser(ScraperGeneric):
             raise UnexpectedDataKindExceptionError(
                 f"Impossible to extract user id from {user}"
             )
-        userid = user["userid"]
+        userid = str(user["userid"])
         usertitle = user["username"]
         if not usertitle:
             usertitle = "User"
