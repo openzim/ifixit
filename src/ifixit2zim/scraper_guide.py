@@ -198,6 +198,9 @@ class ScraperGuide(ScraperGeneric):
         locale: str,
         is_expected: bool,  # noqa: FBT001
     ) -> None:
+        # The API returns ids as int while links and --guides values give strings:
+        # use one type so every guide entry ends up under the same key.
+        guideid = str(guideid)
         self.add_item_to_scrape(
             guideid,
             {
@@ -220,6 +223,7 @@ class ScraperGuide(ScraperGeneric):
         cached, so a guide costs at most one request however many times it is
         referenced.
         """
+        guideid = str(guideid)
         if guideid in self.guide_pages:
             return self.guide_pages[guideid]
         request_path = f"/Guide/-/{guideid}"
@@ -257,7 +261,7 @@ class ScraperGuide(ScraperGeneric):
             raise UnexpectedDataKindExceptionError(
                 f"Impossible to extract guide title from {guide}"
             )
-        guideid = guide["guideid"]
+        guideid = str(guide["guideid"])
         locale = guide["locale"]
         title = guide["title"]
         # override unknown locale if needed
@@ -279,6 +283,7 @@ class ScraperGuide(ScraperGeneric):
     def get_guide_link_from_props(
         self, guideid: str, guidetitle: str, guidelocale: str = UNKNOWN_LOCALE
     ) -> str:
+        guideid = str(guideid)
         path = self._resolve_guide_path(guideid)
         if path is None:
             # Never emit a link to a path we could not confirm exists. The guide
@@ -288,7 +293,7 @@ class ScraperGuide(ScraperGeneric):
             return build_dynamic_page_link("unavailable_offline", f"Guide/{guideid}")
         if self.configuration.no_guide:
             return build_dynamic_page_link("not_scrapped", path)
-        if self.configuration.guides and str(guideid) not in self.configuration.guides:
+        if self.configuration.guides and guideid not in self.configuration.guides:
             return build_dynamic_page_link("not_scrapped", path)
         self.record_item_link(guideid, path)
         self._add_guide_to_scrape(guideid, guidetitle, guidelocale, False)
@@ -340,7 +345,7 @@ class ScraperGuide(ScraperGeneric):
                     continue
                 if guide["revisionid"] == 0:
                     logger.warning("Found one guide with revisionid=0")
-                guideid = guide["guideid"]
+                guideid = str(guide["guideid"])
                 # Unfortunately for now iFixit API always returns "en" as language
                 # on this endpoint, so we consider it as unknown for now
                 self._add_guide_to_scrape(guideid, UNKNOWN_TITLE, UNKNOWN_LOCALE, True)

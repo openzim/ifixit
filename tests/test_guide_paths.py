@@ -161,3 +161,44 @@ def test_skipped_guide_points_at_not_scrapped() -> None:
     )
 
     assert link.startswith("home/not_scrapped#url=")
+
+
+def test_api_guide_object_fills_title_and_locale_of_guide_requested_on_cli() -> None:
+    processor = _make_processor()
+    processor.configuration.guides = {"107830"}  # pyright: ignore[reportAttributeAccessIssue]
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
+    scraper.build_expected_items()
+
+    # The API returns ``guideid`` as an int, while --guides values are strings.
+    scraper.get_guide_link_from_obj(
+        {
+            "guideid": 107830,
+            "locale": "fr",
+            "title": "Débrancher la batterie",
+        }
+    )
+
+    assert (
+        scraper.expected_items_keys["107830"]["guidetitle"] == "Débrancher la batterie"
+    )
+    assert scraper.expected_items_keys["107830"]["locale"] == "fr"
+
+
+def test_guide_page_cache_and_unresolved_ids_handle_int_and_str() -> None:
+    processor = _make_processor()
+    client = FakeClient(path=SLUG)
+    scraper = _make_scraper(processor, client)
+
+    scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
+    scraper._fetch_guide_page(cast(Any, 107830))  # pyright: ignore[reportPrivateUsage]
+
+    assert client.calls == 1
+
+    failing_scraper = _make_scraper(_make_processor(), FakeClient(fail=True))
+    failing_scraper._fetch_guide_page(cast(Any, 107830))  # pyright: ignore[reportPrivateUsage]
+    failing_scraper._fetch_guide_page("107831")  # pyright: ignore[reportPrivateUsage]
+    failing_scraper.finalize()
+
+    assert failing_scraper.unresolved_guideinfo == {"107830", "107831"}

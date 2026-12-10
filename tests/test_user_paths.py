@@ -88,3 +88,52 @@ def test_user_link_encodes_characters_that_break_urls() -> None:
 
     assert "?" not in link
     assert "#" not in link
+
+
+class FakeTemplate:
+    def render(self, **_kwargs: Any) -> str:
+        return "<html></html>"
+
+
+def _make_rendering_user_scraper(
+    processor: Processor, users: set[str] | None = None
+) -> ScraperUser:
+    processor.configuration.users = users or set()  # pyright: ignore[reportAttributeAccessIssue]
+    processor.configuration.lang_code = "en"  # pyright: ignore[reportAttributeAccessIssue]
+    scraper = _make_user_scraper(processor)
+    scraper.user_template = cast(Any, FakeTemplate())
+    return scraper
+
+
+def test_api_user_object_fills_title_of_user_requested_on_cli() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor, users={"10"})
+    scraper.build_expected_items()
+
+    # The API returns ``userid`` as an int, while --user values are strings.
+    scraper.get_user_link_from_obj({"userid": 10, "username": "Matt Barnes"})
+
+    assert scraper.expected_items_keys["10"]["usertitle"] == "Matt Barnes"
+
+
+def test_alternate_user_titles_are_merged_across_id_types() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor)
+
+    # Linked first from an API object (int id), then from an HTML link with an
+    # older username (str id parsed from the URL).
+    scraper.get_user_link_from_obj({"userid": 10, "username": "Matt Barnes"})
+    scraper.get_user_link_from_props(userid="10", usertitle="Old Name")
+
+    item = scraper.items_queue.get(block=False)
+    scraper.process_one_item(
+        item["key"],
+        item["data"],
+        {"userid": 10, "username": "Matt Barnes"},
+    )
+
+    creator = cast(RecordingCreator, processor.creator)
+    assert {
+        "path": "User/10/Old Name",
+        "target_path": "User/10/Matt Barnes",
+    } in creator.item_calls
