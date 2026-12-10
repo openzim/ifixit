@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or the processor's `href` regex (#159)
 - Use `--icon` for the ZIM illustration and favicons when provided (#90)
 - Use configured language iso 639-1 code as HTML `lang` attribute (#163)
+- Add `long_description` to the offliner definition so it can be set in Zimfarm and is
+  mapped to the `LongDescription` ZIM metadata (#105)
 
 
 
