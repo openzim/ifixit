@@ -1,0 +1,531 @@
+/*
+ * Dark theme, following the reader / OS preference (prefers-color-scheme).
+ *
+ * This file is owned by ifixit2zim and must be loaded after every upstream
+ * stylesheet. It is not touched by scripts/update_assets.py.
+ *
+ * The palette is iFixit's own: the token values below mirror the `.dark` block
+ * of the upstream CSS, which iFixit only enables through a `.dark` class set by
+ * JavaScript. ZIMs must not rely on JavaScript or offer an in-ZIM toggle, so the
+ * same tokens are applied here through a media query instead.
+ *
+ * Older iFixit stylesheets hardcode light colors instead of using these tokens.
+ * Those rules are overridden below, grouped by page area. Selectors repeat the
+ * upstream ones so that the override wins by source order, not by specificity.
+ * Light mode is left untouched: every rule lives inside the media query.
+ */
+
+@media screen and (prefers-color-scheme: dark) {
+  /* ---- iFixit design tokens (from upstream `.dark`) ---- */
+  :root {
+    color-scheme: dark;
+    --background: var(--color-gray-950);
+    --foreground: var(--color-gray-50);
+    --card: var(--color-gray-900);
+    --card-foreground: var(--color-gray-50);
+    --popover: var(--color-gray-900);
+    --popover-foreground: var(--color-gray-50);
+    --primary: var(--color-brand-400);
+    --secondary: var(--color-gray-800);
+    --secondary-foreground: var(--color-gray-50);
+    --muted: var(--color-gray-800);
+    --muted-foreground: var(--color-gray-400);
+    --accent: var(--color-gray-800);
+    --accent-foreground: var(--color-gray-50);
+    --destructive: var(--color-red-500);
+    --border: var(--color-gray-700);
+    --input: var(--color-gray-700);
+    --chart-3: var(--color-cyan-500);
+    --sidebar: var(--color-gray-950);
+    --sidebar-foreground: var(--color-gray-50);
+    --sidebar-primary: var(--color-gray-50);
+    --sidebar-primary-foreground: var(--color-gray-900);
+    --sidebar-accent: var(--color-gray-800);
+    --sidebar-accent-foreground: var(--color-gray-50);
+    --sidebar-border: var(--color-gray-700);
+  }
+
+  /* ---- base text (upstream `.dark` rules, applied without the class) ---- */
+  body {
+    color: var(--foreground);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .articleContainer h1,
+  .articleContainer h2,
+  .articleContainer h3,
+  .articleContainer h4,
+  .articleContainer h5,
+  .articleContainer h6,
+  .renderedText h1,
+  .renderedText h2,
+  .renderedText h3,
+  .renderedText h4,
+  .renderedText h5,
+  .renderedText h6 {
+    color: var(--foreground);
+  }
+
+  .articleContainer p,
+  .articleContainer li,
+  .articleContainer details,
+  .renderedText p,
+  .renderedText li,
+  .renderedText details {
+    color: var(--foreground);
+  }
+
+  .articleContainer p.summary,
+  .renderedText p.summary {
+    color: var(--color-gray-300);
+  }
+
+  :is(:where(h1, h2, h3), .pseudoH2, .pseudoH3) a {
+    color: var(--foreground);
+  }
+
+  a.muted,
+  :where(a).muted {
+    color: var(--primary);
+  }
+
+  /* ---- Tailwind utilities used by our templates ---- */
+  .bg-white {
+    background-color: var(--card);
+  }
+
+  .bg-gray-100 {
+    background-color: var(--muted);
+  }
+
+  .bg-brand-50 {
+    background-color: var(--color-brand-900);
+  }
+
+  .text-gray-800 {
+    color: var(--foreground);
+  }
+
+  .text-gray-700 {
+    color: var(--color-gray-200);
+  }
+
+  .text-gray-600,
+  .text-gray-500 {
+    color: var(--muted-foreground);
+  }
+
+  .text-blue-700 {
+    color: var(--color-brand-200);
+  }
+
+  .text-brand-500 {
+    color: var(--primary);
+  }
+
+  .border-gray-200,
+  .border-gray-300 {
+    border-color: var(--border);
+  }
+
+  .border-blue-300 {
+    border-color: var(--color-brand-700);
+  }
+
+  /* ---- rendered wiki content: code, notes, quotes (7593 / tailwind-phtml) ---- */
+  :where(code, pre) {
+    background-color: var(--muted);
+    color: var(--color-gray-200);
+  }
+
+  .wiki-note,
+  wiki-note:not(:defined) {
+    color: var(--color-blue-400);
+  }
+
+  .wiki-note[data-note-type="tip"],
+  wiki-note:not(:defined)[type="tip"] {
+    color: var(--color-green-400);
+  }
+
+  .wiki-note[data-note-type="important"],
+  wiki-note:not(:defined)[type="important"] {
+    color: var(--color-violet-200);
+  }
+
+  .wiki-note[data-note-type="warning"],
+  wiki-note:not(:defined)[type="warning"] {
+    color: var(--color-yellow-300);
+  }
+
+  .wiki-note[data-note-type="caution"],
+  wiki-note:not(:defined)[type="caution"] {
+    color: var(--color-red-400);
+  }
+
+  .wiki-note-body,
+  wiki-note:not(:defined) > :not([slot="fallback"]) {
+    color: var(--foreground);
+  }
+
+  .prose blockquote,
+  .prose-wiki blockquote,
+  .articleContainer blockquote,
+  .renderedText blockquote,
+  .ProseMirror blockquote {
+    border-color: var(--border);
+  }
+
+  .ProseMirror blockquote,
+  .comment blockquote,
+  .prose-wiki blockquote.featured {
+    background-color: var(--muted);
+  }
+
+  .articleContainer blockquote.featured,
+  .renderedText blockquote.featured {
+    border-color: var(--color-orange-500);
+    color: var(--foreground);
+  }
+
+  .articleContainer blockquote.featured p.quoted,
+  .renderedText blockquote.featured p.quoted {
+    color: var(--color-gray-300);
+  }
+
+  .highlight-text,
+  .highlight-text.highlight-blue {
+    background-color: var(--color-brand-900);
+    color: var(--color-brand-200);
+  }
+
+  .highlight-text.highlight-yellow {
+    background-color: var(--color-yellow-900);
+    color: var(--color-yellow-200);
+  }
+
+  /* ---- shared components (guide-all / module-all) ---- */
+  :where(
+      input.button,
+      button.button,
+      span.button,
+      a.button,
+      .button[role="button"]
+    ) {
+    border-color: var(--border);
+    background-color: var(--card);
+    color: var(--foreground);
+  }
+
+  :where(
+      input.button,
+      button.button,
+      span.button,
+      a.button,
+      .button[role="button"]
+    ).hover,
+  :where(
+      input.button,
+      button.button,
+      span.button,
+      a.button,
+      .button[role="button"]
+    ):hover {
+    background-color: var(--accent);
+  }
+
+  :where(
+      input.button,
+      button.button,
+      span.button,
+      a.button,
+      .button[role="button"]
+    ).active,
+  :where(
+      input.button,
+      button.button,
+      span.button,
+      a.button,
+      .button[role="button"]
+    ):active {
+    background-color: var(--color-gray-700);
+  }
+
+  .sidebarBox {
+    border-color: var(--border);
+    background-color: var(--card);
+  }
+
+  .sidebarBoxMain {
+    background-color: var(--muted);
+  }
+
+  .row.divider .column.divider-content {
+    background-color: var(--border);
+  }
+
+  #page-sidebar + #main {
+    border-left-color: var(--border);
+  }
+
+  #page-sidebar + #main,
+  #page-sidebar + #main::after {
+    background-color: var(--background);
+  }
+
+  .table td,
+  .table th,
+  .table tbody + tbody,
+  .table-responsive,
+  .table-bordered,
+  .table-bordered td,
+  .table-bordered th {
+    border-color: var(--border);
+  }
+
+  .table-striped tbody tr:nth-child(odd) td,
+  .table-striped tbody tr:nth-child(odd) th,
+  .table tbody tr.info td {
+    background-color: var(--muted);
+  }
+
+  .comments-header,
+  .comment-thread,
+  .comment-reply,
+  .guide-comments-container .comment-thread,
+  .step-comments .comment-thread,
+  .guide-comments-container .comment-reply,
+  .step-comments .comment-reply {
+    border-color: var(--border);
+  }
+
+  .comment-thread [class*="svg-icon"] {
+    color: var(--muted-foreground);
+  }
+
+  #sidebar-wiki-toc .toc-title a {
+    color: var(--muted-foreground);
+  }
+
+  #sidebar-wiki-toc .toc a {
+    color: var(--color-gray-300);
+  }
+
+  #sidebar-wiki-toc .toc > ul > li > a {
+    color: var(--foreground);
+  }
+
+  #sidebar-wiki-toc .toc a:hover {
+    background-color: var(--muted);
+  }
+
+  /* ---- guide pages (new-guide-view-all) ---- */
+  .step-title a,
+  .step-title strong {
+    color: var(--foreground);
+  }
+
+  /* Only the default bullet is recolored: the other bullet colors match the
+     markers drawn on step photos and must stay as they are. */
+  .bullet_black {
+    color: var(--foreground);
+  }
+
+  .step-content.text-only {
+    border-color: var(--border);
+    background-color: var(--muted);
+  }
+
+  .step-wrapper .add-comment-button,
+  .step-wrapper .add-comment-button.has-comments,
+  .step-wrapper .add-comment-button.has-comments [class*="svg-icon"] {
+    color: var(--primary);
+  }
+
+  .guide-complete {
+    border-color: var(--color-brand-700);
+    background-color: var(--color-brand-900);
+  }
+
+  .credit-author-team-container div.author-container {
+    background-color: var(--color-brand-900);
+    color: var(--color-gray-300);
+    box-shadow: inset 0 0 0 1px var(--color-brand-700);
+  }
+
+  .credit-author-team-container div.author-container .contributors-subtitle a,
+  .credit-author-team-container div.author-container h4 a {
+    color: var(--color-gray-300);
+  }
+
+  /* ---- home page (area_index) ---- */
+  .section-divider {
+    background-color: var(--border);
+  }
+
+  .section-divider p {
+    background-color: var(--card);
+  }
+
+  .sub-category {
+    background-color: var(--muted);
+  }
+
+  .sub-category:hover {
+    background-color: var(--color-brand-800);
+  }
+
+  .sub-category-title {
+    color: var(--foreground);
+  }
+
+  .sub-category:hover .sub-category-title {
+    color: var(--color-brand-200);
+  }
+
+  .collection-guides .blurbListCell .title {
+    background: var(--muted);
+  }
+
+  .collection-guides .blurbListCell a {
+    color: var(--foreground);
+  }
+
+  .collection-guides .blurbListCell:hover h5.title,
+  .blurbListWide .cell .title:hover {
+    background: var(--color-brand-800);
+  }
+
+  /* wide guide cards on category pages (Wiki-common + 7593) */
+  .blurbListWide .cell,
+  .prose-wiki .blurbListWide .grid .title-text {
+    border-color: var(--border);
+  }
+
+  .prose-wiki .blurbListWide .grid .cell {
+    background-color: var(--muted);
+  }
+
+  .prose-wiki .blurbListWide .grid .cell:hover {
+    border-color: var(--primary);
+  }
+
+  .blurbListWide .cell .title {
+    background-color: var(--card);
+  }
+
+  .blurbListWide .cell .title p {
+    color: var(--foreground);
+  }
+
+  /* ---- wiki-style pages: category, wiki, info, item, user (Wiki-*) ---- */
+  #topContent h2,
+  .topic.articleContainer h2 {
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  .wiki-author a {
+    color: var(--primary);
+  }
+
+  .wiki-section-heading,
+  .headerContainer,
+  .banner-small-photo,
+  .articleContainer .wikiInfo img,
+  .articleContainer .embedBox,
+  .articleContainer .imageBox img,
+  .articleContainer .videoFrame,
+  .renderedText .embedBox,
+  .renderedText .imageBox img,
+  .renderedText .videoFrame {
+    border-color: var(--border);
+  }
+
+  .headerContainer .selfLink,
+  .headerContainer .editSectionLink {
+    color: var(--muted-foreground);
+  }
+
+  .headerContainer .editSectionLink:hover {
+    color: var(--foreground);
+  }
+
+  .blurbListCell,
+  .categoryListCell {
+    background-color: var(--card);
+  }
+
+  .blurbListCell .categoryAnchor,
+  .categoryListCell .categoryAnchor {
+    color: var(--foreground);
+  }
+
+  /* --color-gray-900 at 75% opacity, like the upstream translucent white */
+  .blurbListCell h5.title,
+  .categoryListCell h5.title {
+    background-color: oklch(21% 0.034 264.665 / 0.75);
+  }
+
+  .blurbListCell:hover h5.title,
+  .categoryListCell:hover h5.title {
+    background: var(--color-brand-800);
+  }
+
+  #diagramItemList small,
+  #guideItemList small {
+    color: var(--muted-foreground);
+  }
+
+  #diagramItemList tr td,
+  #guideItemList tr td {
+    border-color: var(--border);
+  }
+
+
+  /* ---- troubleshooting pages (troubleshooting.css) ---- */
+  .troubleshooting-section-title {
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  .troubleshooting-problem-card,
+  .troubleshooting-problem-card-image,
+  .troubleshooting-problem-card-device-image {
+    border-color: var(--border);
+  }
+
+  .troubleshooting-problem-card {
+    background: var(--card);
+    color: var(--foreground);
+  }
+
+  .troubleshooting-problem-card:hover {
+    border-color: var(--primary);
+  }
+
+  .troubleshooting-problem-card-summary {
+    color: var(--color-gray-300);
+  }
+
+  .troubleshooting-problem-badge {
+    border-color: var(--color-violet-800);
+    background: var(--card);
+    color: var(--color-violet-200);
+  }
+
+  .troubleshooting-problem-card-device {
+    border-color: var(--border);
+    background: var(--muted);
+  }
+
+  /* ---- item pages (item.css) ---- */
+  .itemCount {
+    color: var(--muted-foreground);
+  }
+}
