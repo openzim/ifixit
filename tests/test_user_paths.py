@@ -1,8 +1,10 @@
 import unittest.mock
+import urllib.parse
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from jinja2 import Environment, select_autoescape
 
 from ifixit2zim.processor import Processor
 from ifixit2zim.scraper_user import ScraperUser
@@ -56,17 +58,22 @@ def test_user_path_does_not_need_a_network_lookup() -> None:
 
 
 @pytest.mark.parametrize(
-    ("username", "expected"),
+    ("username", "expected_path", "expected_link"),
     [
-        ("Matt Barnes", "User/10/Matt Barnes"),
-        # Stored paths keep the names as iFixit returns them.
-        ("duckiputz+fb", "User/10/duckiputz+fb"),
-        ("Samsung s9+", "User/10/Samsung s9+"),
+        ("Matt Barnes", "User/10/Matt Barnes", "User/10/Matt%20Barnes"),
+        # Stored paths keep the names as iFixit returns them, while links are
+        # percent-encoded (like guide links) so they resolve back to the entry.
+        ("duckiputz+fb", "User/10/duckiputz+fb", "User/10/duckiputz%2Bfb"),
+        ("Samsung s9+", "User/10/Samsung s9+", "User/10/Samsung%20s9%2B"),
+        ("J'mel Henneman", "User/10/J'mel Henneman", "User/10/J%27mel%20Henneman"),
+        ("100% legit", "User/10/100% legit", "User/10/100%25%20legit"),
         # A slash would add a path segment, so it must not leak into the path.
-        ("a/b", "User/10/a b"),
+        ("a/b", "User/10/a b", "User/10/a%20b"),
     ],
 )
-def test_user_link_matches_stored_path(username: str, expected: str) -> None:
+def test_user_link_matches_stored_path(
+    username: str, expected_path: str, expected_link: str
+) -> None:
     processor = _make_processor()
     scraper = _make_user_scraper(processor)
 
@@ -76,18 +83,37 @@ def test_user_link_matches_stored_path(username: str, expected: str) -> None:
         link = scraper.get_user_link_from_props(userid="10", usertitle=username)
         path = scraper._build_user_path("10", username)  # pyright: ignore[reportPrivateUsage]
 
-    assert path == expected
-    assert link == expected
+    assert path == expected_path
+    assert link == expected_link
+    assert urllib.parse.unquote(link) == path
+    assert scraper.item_links["10"] == {expected_path}
 
 
 def test_user_link_encodes_characters_that_break_urls() -> None:
     processor = _make_processor()
     scraper = _make_user_scraper(processor)
 
-    link = scraper.get_user_link_from_props(userid="10", usertitle="a?b#c")
+    link = scraper.get_user_link_from_props(userid="10", usertitle="a?b#c'd&e%f")
 
     assert "?" not in link
     assert "#" not in link
+    assert "'" not in link
+    assert "&" not in link
+    assert urllib.parse.unquote(link) == "User/10/a?b#c'd&e%f"
+
+
+def test_user_link_survives_jinja_autoescape() -> None:
+    processor = _make_processor()
+    scraper = _make_user_scraper(processor)
+    env = Environment(autoescape=select_autoescape())
+    env.filters["get_user_link_from_obj"] = scraper.get_user_link_from_obj
+    template = env.from_string(
+        '<a href="../../{{ user | get_user_link_from_obj }}">link</a>'
+    )
+
+    rendered = template.render(user={"userid": 1085110, "username": "J'mel Henneman"})
+
+    assert rendered == '<a href="../../User/1085110/J%27mel%20Henneman">link</a>'
 
 
 class FakeTemplate:
