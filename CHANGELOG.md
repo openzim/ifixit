@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replace the `--scrape-only-first-items` boolean flag with `--max-items-per-type`, which
   takes the maximum number of items to scrape per type (0 means no limit)
 - Migrate to Python 3.14 and current dependencies (#126)
+- Upgrade zimscraperlib to 5.6.0 and other dependencies, Docker image to Debian Trixie
 - Add strict type annotations and ruff/pyright checks
 - Update bundled CSS assets to match the current iFixit frontend and remove
   obsolete assets
