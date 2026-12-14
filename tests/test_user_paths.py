@@ -2,6 +2,7 @@ import unittest.mock
 import urllib.parse
 from types import SimpleNamespace
 from typing import Any, cast
+from urllib.parse import urlparse
 
 import pytest
 from jinja2 import Environment, select_autoescape
@@ -23,7 +24,9 @@ class RecordingCreator:
 
 def _make_processor() -> Processor:
     configuration = SimpleNamespace(
+        main_url=urlparse("https://www.ifixit.com"),
         no_user=False,
+        no_cleanup=False,
         users=set(),
         max_items_per_type=0,
     )
@@ -157,9 +160,134 @@ def test_alternate_user_titles_are_merged_across_id_types() -> None:
         item["data"],
         {"userid": 10, "username": "Matt Barnes"},
     )
+    scraper.finalize()
 
     creator = cast(RecordingCreator, processor.creator)
     assert {
         "path": "User/10/Old Name",
         "target_path": "User/10/Matt Barnes",
     } in creator.item_calls
+
+
+def test_alternate_title_seen_after_processing_gets_redirect_in_finalize() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor)
+
+    scraper.get_user_link_from_obj({"userid": 4097219, "username": "Maria Parker"})
+    item = scraper.items_queue.get(block=False)
+    scraper.process_one_item(
+        item["key"],
+        item["data"],
+        {"userid": 4097219, "username": "Maria Parker"},
+    )
+
+    # Another user profile or later pass links to this user under an older name.
+    scraper.get_user_link_from_props(userid="4097219", usertitle="Maria Old")
+    scraper.finalize()
+
+    creator = cast(RecordingCreator, processor.creator)
+    assert {
+        "path": "User/4097219/Maria Old",
+        "target_path": "User/4097219/Maria Parker",
+    } in creator.item_calls
+
+
+def test_renamed_user_first_linked_with_old_name_gets_redirect() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor)
+
+    # First (and only) link comes from a guide whose author data still has the old name.
+    scraper.get_user_link_from_obj({"userid": 4559332, "username": "LP."})
+    # Also linked later under the new canonical name: must not emit a self-redirect.
+    scraper.get_user_link_from_obj({"userid": 4559332, "username": "Lemon"})
+
+    item = scraper.items_queue.get(block=False)
+    scraper.process_one_item(
+        item["key"],
+        item["data"],
+        {"userid": 4559332, "username": "Lemon"},
+    )
+    scraper.finalize()
+
+    creator = cast(RecordingCreator, processor.creator)
+    redirects = [c for c in creator.item_calls if "target_path" in c]
+    assert redirects == [
+        {
+            "path": "User/4559332/LP.",
+            "target_path": "User/4559332/Lemon",
+        }
+    ]
+
+
+def test_duplicate_alternate_titles_emit_single_redirect() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor)
+
+    scraper.get_user_link_from_obj({"userid": 10, "username": "Matt Barnes"})
+    scraper.get_user_link_from_props(userid="10", usertitle="Old Name")
+    scraper.get_user_link_from_props(userid="10", usertitle="Old Name")
+    # Slashes collapse to spaces, so "a/b" and "a b" map to the same path.
+    scraper.get_user_link_from_props(userid="10", usertitle="a/b")
+    scraper.get_user_link_from_props(userid="10", usertitle="a b")
+
+    item = scraper.items_queue.get(block=False)
+    scraper.process_one_item(
+        item["key"],
+        item["data"],
+        {"userid": 10, "username": "Matt Barnes"},
+    )
+    scraper.finalize()
+
+    creator = cast(RecordingCreator, processor.creator)
+    redirects = [c for c in creator.item_calls if "target_path" in c]
+    assert redirects == [
+        {"path": "User/10/Old Name", "target_path": "User/10/Matt Barnes"},
+        {"path": "User/10/a b", "target_path": "User/10/Matt Barnes"},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("raw_href", "normalized", "rel_prefix", "expected_href", "expected_path"),
+    [
+        (
+            "https://www.ifixit.com/User/5197141/Haider+Syed",
+            "/User/5197141/Haider+Syed",
+            "../",
+            "../User/5197141/Haider%20Syed",
+            "User/5197141/Haider Syed",
+        ),
+        (
+            "https://de.ifixit.com/User/4097219/Maria+Parker?pk_vid=6f0e57ae9e101a3d1718029023f1efec",
+            "/User/4097219/Maria+Parker?pk_vid=6f0e57ae9e101a3d1718029023f1efec",
+            "../../",
+            "../../User/4097219/Maria%20Parker",
+            "User/4097219/Maria Parker",
+        ),
+        (
+            "https://www.ifixit.com/User/1162242/Adam+O%27Camb?pk_vid=123#bio",
+            "/User/1162242/Adam+O'Camb?pk_vid=123",
+            "../../",
+            "../../User/1162242/Adam%20O%27Camb#bio",
+            "User/1162242/Adam O'Camb",
+        ),
+    ],
+)
+def test_html_user_href_decodes_pluses_and_strips_query_string(
+    raw_href: str,
+    normalized: str,
+    rel_prefix: str,
+    expected_href: str,
+    expected_path: str,
+) -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor)
+    processor.get_user_link_from_props = scraper.get_user_link_from_props
+
+    with unittest.mock.patch.object(
+        processor, "normalize_href", return_value=normalized
+    ):
+        rewritten = processor._process_href_regex(raw_href, rel_prefix)  # pyright: ignore[reportPrivateUsage]
+
+    assert rewritten == expected_href
+    userid = expected_path.split("/")[1]
+    assert scraper.item_links[userid] == {expected_path}
