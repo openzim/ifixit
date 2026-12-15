@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Emit missing/error placeholder pages in `ScraperGeneric.finalize()` for all
   recorded link paths (covering items linked after failing) and retry transient
   HTTP 429/5xx and network errors in `IFixitRequestClient.get_api_content()` (#176)
+- Do not render categories whose `/Device/<title>` redirects outside `Device/`
+  (such as troubleshooting pages); delegate `Wiki/` and `Troubleshooting/` targets
+  to `ScraperWiki` instead (#177)
 
 ## [0.4.0] - 2026-12-14
 
