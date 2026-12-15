@@ -89,8 +89,11 @@ class ScraperCategory(ScraperGeneric):
             return
         logger.info("Downloading list of categories")
         categories = self.client.get_api_content("/categories", includeStubs=True)
-        self._process_categories(categories)
-        logger.info(f"{len(self.expected_items_keys)} categories found")
+        if categories is None:
+            logger.warning("No categories found.")
+        else:
+            self._process_categories(categories)
+            logger.info(f"{len(self.expected_items_keys)} categories found")
 
     def get_one_item_content(
         self,

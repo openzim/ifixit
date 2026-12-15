@@ -274,7 +274,7 @@ class IFixitRequestClient:
         on_backoff=backoff_hdlr,
         giveup=fatal_code,
     )
-    def get_api_content(self, path: str, **params: Any) -> Any:
+    def get_api_content(self, path: str, **params: Any) -> Any | None:
         full_path = self.get_url(API_PREFIX + path, **params)
         logger.debug(f"Retrieving {full_path}")
         headers: dict[str, Any] = {}
