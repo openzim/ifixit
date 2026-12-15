@@ -195,3 +195,4 @@ class ScraperItem(ScraperGeneric):
                 )
                 self.add_item_error_redirect(item_key, item_data)
         self.pending_items.clear()
+        super().finalize()

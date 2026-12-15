@@ -202,3 +202,62 @@ def test_guide_page_cache_and_unresolved_ids_handle_int_and_str() -> None:
     failing_scraper.finalize()
 
     assert failing_scraper.unresolved_guideinfo == {"107830", "107831"}
+
+
+def test_missing_or_errored_guide_linked_later_gets_placeholder_in_finalize() -> None:
+    steam_slug = "Guide/Steam+Deck+Fan+Replacement/148903"
+    processor = _make_processor()
+    processor.configuration.guides = {"148903"}  # pyright: ignore[reportAttributeAccessIssue]
+    scraper = _make_scraper(processor, FakeClient(path=steam_slug))
+    scraper.build_expected_items()
+
+    # Guide fails before any category links to it: add_item_redirect defers.
+    item = scraper.items_queue.get(block=False)
+    scraper.missing_items_keys.add(item["key"])
+    scraper.add_item_missing_redirect(item["key"], item["data"])
+    creator = cast(RecordingCreator, processor.creator)
+    assert creator.item_calls == []
+
+    # Later, a device page links to the guide.
+    link = scraper.get_guide_link_from_props(
+        guideid="148903", guidetitle="Steam Deck Fan Replacement", guidelocale="en"
+    )
+    assert link == urllib.parse.quote(steam_slug)
+
+    # finalize() writes the placeholder for the late-recorded link path.
+    scraper.finalize()
+
+    assert len(creator.item_calls) == 1
+    assert creator.item_calls[0]["path"] == steam_slug
+    assert "home/missing#url=" in creator.item_calls[0]["content"]
+
+
+def test_failed_guide_already_redirected_does_not_emit_duplicate_in_finalize() -> None:
+    processor = _make_processor()
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
+
+    scraper.get_guide_link_from_props(
+        guideid="107830", guidetitle="Battery Disconnect", guidelocale="en"
+    )
+    scraper.error_items_keys.add("107830")
+    scraper.add_item_error_redirect("107830", {"guidetitle": "Battery Disconnect"})
+    scraper.finalize()
+
+    creator = cast(RecordingCreator, processor.creator)
+    assert [c["path"] for c in creator.item_calls] == [SLUG]
+
+
+def test_failed_guide_linked_under_multiple_paths_gets_all_placeholders() -> None:
+    processor = _make_processor()
+    scraper = _make_scraper(processor, FakeClient(path=SLUG))
+
+    scraper.record_item_link("107830", "Guide/Old+Slug/107830")
+    scraper.record_item_link("107830", SLUG)
+    scraper.error_items_keys.add("107830")
+    scraper.add_item_error_redirect("107830", {"guidetitle": "Battery Disconnect"})
+    scraper.finalize()
+
+    creator = cast(RecordingCreator, processor.creator)
+    assert sorted(c["path"] for c in creator.item_calls) == sorted(
+        ["Guide/Old+Slug/107830", SLUG]
+    )

@@ -371,7 +371,8 @@ class ScraperGuide(ScraperGeneric):
         return guide_content
 
     def finalize(self) -> None:
-        """Report guides whose ZIM path could not be resolved."""
+        """Write deferred placeholders and report unresolvable guide links."""
+        super().finalize()
         if not self.unresolved_guideinfo:
             return
         sample_size = 10
@@ -392,9 +393,9 @@ class ScraperGuide(ScraperGeneric):
         # iFixit redirect, and /Guide/-/<id> is not a real entry path.
         path = self.get_redirect_path(guideid, item_data)
         if path is None:
-            logger.warning(
-                f"No placeholder redirect for guide {guideid} ({redirect_kind}): "
-                "it was never linked from a scraped page"
+            logger.debug(
+                f"Deferring placeholder redirect for guide {guideid} "
+                f"({redirect_kind}): no link path recorded yet"
             )
             return
         self.add_dynamic_html_redirect(

@@ -291,3 +291,25 @@ def test_html_user_href_decodes_pluses_and_strips_query_string(
     assert rewritten == expected_href
     userid = expected_path.split("/")[1]
     assert scraper.item_links[userid] == {expected_path}
+
+
+def test_failed_user_linked_later_gets_placeholder_in_finalize() -> None:
+    processor = _make_processor()
+    scraper = _make_rendering_user_scraper(processor, users={"10"})
+    scraper.context.env = SimpleNamespace(  # pyright: ignore[reportAttributeAccessIssue]
+        get_template=lambda _name: FakeTemplate()  # pyright: ignore[reportUnknownLambdaType]
+    )
+    scraper.build_expected_items()
+
+    # Fails while still at UNKNOWN_TITLE: add_item_redirect cannot write yet.
+    item = scraper.items_queue.get(block=False)
+    scraper.missing_items_keys.add(item["key"])
+    scraper.add_item_missing_redirect(item["key"], item["data"])
+    creator = cast(RecordingCreator, processor.creator)
+    assert creator.item_calls == []
+
+    # Later linked from another page; finalize() emits the placeholder.
+    scraper.get_user_link_from_props(userid="10", usertitle="Matt Barnes")
+    scraper.finalize()
+
+    assert [c["path"] for c in creator.item_calls] == ["User/10/Matt Barnes"]

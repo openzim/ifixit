@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Decode `+` as space and strip query strings on HTML user links, and emit
   alternate-title user redirects in `ScraperUser.finalize()` against each user's
   canonical path so renamed and late-referenced users do not leave dangling links (#175)
+- Emit missing/error placeholder pages in `ScraperGeneric.finalize()` for all
+  recorded link paths (covering items linked after failing) and retry transient
+  HTTP 429/5xx and network errors in `IFixitRequestClient.get_api_content()` (#176)
 
 ## [0.4.0] - 2026-12-14
 

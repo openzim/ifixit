@@ -191,3 +191,4 @@ class ScraperUser(ScraperGeneric):
                     path=alternate_path,
                     target_path=normal_path,
                 )
+        super().finalize()

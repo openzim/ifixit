@@ -4,7 +4,7 @@ import re
 import urllib.parse
 import zlib
 from http import HTTPStatus
-from typing import Any, cast
+from typing import Any
 
 import backoff
 import bs4
@@ -74,18 +74,19 @@ def backoff_hdlr(details: Any):
 
 
 def fatal_code(e: Exception) -> bool:
-    """Give up on errors codes 400-499 except 429"""
-    e = cast(HTTPError, e)
-    if e.response is None:
-        raise ValueError("Unknown error response class")
+    """Give up on HTTP 4xx errors except 429; retry 429, 5xx, and network errors."""
+    if not isinstance(e, HTTPError) or e.response is None:
+        return False
 
-    logger.warning(f"Fatal code {e.response.status_code}")
-    return (
+    is_fatal = (
         HTTPStatus.BAD_REQUEST
         <= e.response.status_code
         < HTTPStatus.INTERNAL_SERVER_ERROR
         and e.response.status_code != HTTPStatus.TOO_MANY_REQUESTS
     )
+    if is_fatal:
+        logger.warning(f"Fatal code {e.response.status_code}")
+    return is_fatal
 
 
 def get_version_ident_for_url(url: str) -> str | None:
@@ -282,6 +283,11 @@ class IFixitRequestClient:
         response = requests.get(
             full_path, headers=headers, timeout=self.configuration.request_timeout
         )
+        if (
+            response.status_code == HTTPStatus.TOO_MANY_REQUESTS
+            or response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+        ):
+            response.raise_for_status()
         json_data = (
             response.json()
             if response and response.status_code == HTTPStatus.OK

@@ -121,6 +121,7 @@ class ScraperGeneric(ABC):
 
     def finalize(self) -> None:
         """Hook called after every scraper queue has been drained."""
+        self.add_redirects_for_failed_items()
 
     def add_item_to_scrape(
         self,
@@ -170,6 +171,8 @@ class ScraperGeneric(ABC):
         URL. A real HTML page can redirect to the placeholder with the original
         URL stored in a magic anchor instead.
         """
+        if path in self.emitted_paths:
+            return
         if not self.claim_path(path, kind):
             return
         root_prefix = "../" * path.count("/")
@@ -194,6 +197,34 @@ class ScraperGeneric(ABC):
     def forget_item_links(self, item_key: str | int) -> None:
         """Drop links recorded for an item which is already provided in the ZIM."""
         self.item_links.pop(str(item_key), None)
+
+    def add_redirects_for_failed_items(self) -> None:
+        """Write placeholders for any links to missing or errored items.
+
+        An item may fail before other scrapers (e.g. categories) link to it, or
+        be linked under additional paths after failing. Writing placeholders for
+        all remaining recorded link paths here ensures none are left dangling.
+        """
+        redirects = 0
+        for redirect_kind, item_keys in (
+            ("missing", self.missing_items_keys),
+            ("error", self.error_items_keys),
+        ):
+            for item_key in sorted(item_keys):
+                for link_path in sorted(self.item_links.pop(item_key, ())):
+                    if link_path in self.emitted_paths:
+                        continue
+                    self.add_dynamic_html_redirect(
+                        path=link_path,
+                        kind=redirect_kind,
+                        value=link_path,
+                    )
+                    redirects += 1
+        if redirects:
+            logger.info(
+                f"Redirected {redirects} link(s) to missing/error "
+                f"{self.get_items_name()} item(s)"
+            )
 
     def add_redirects_for_unscrapped_items(self) -> None:
         """Point links of items left in the queue to ``home/not_scrapped``."""
