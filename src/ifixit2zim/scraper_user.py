@@ -72,14 +72,13 @@ class ScraperUser(ScraperGeneric):
 
     def get_user_link_from_props(self, userid: str, usertitle: str) -> str:
         raw_user_path = self._build_user_path(userid=userid, usertitle=usertitle)
-        user_path = urllib.parse.quote(raw_user_path, safe="/ %+():;'!*&$@=~")
         if self.configuration.no_user:
             return build_dynamic_page_link("not_scrapped", raw_user_path)
         if self.configuration.users and str(userid) not in self.configuration.users:
             return build_dynamic_page_link("not_scrapped", raw_user_path)
         self.record_item_link(userid, raw_user_path)
         self._add_user_to_scrape(userid, usertitle, False)
-        return user_path
+        return urllib.parse.quote(raw_user_path)
 
     def build_expected_items(self) -> None:
         if self.configuration.no_user:

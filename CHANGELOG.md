@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Percent-encode user links like guide links (`safe="/"`) so characters such as `'`,
+  spaces, and `%` in usernames are not unresolved by zimcheck (#174)
+
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
