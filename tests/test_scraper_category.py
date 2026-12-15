@@ -144,3 +144,22 @@ def test_normal_device_category_is_rendered_and_written() -> None:
     creator = cast(RecordingCreator, processor.creator)
     assert [c["path"] for c in creator.item_calls] == ["Device/JBL_Bluetooth_Speaker"]
     assert wiki_scraper.items_queue.empty()
+
+
+def test_category_path_normalizes_unicode_whitespace() -> None:
+    processor, category_scraper, _wiki_scraper = _make_scrapers()
+    seen_hrefs: list[str] = []
+
+    def fake_normalize(href: str) -> str:
+        seen_hrefs.append(href)
+        return "/Device/iRobot_Braava_Jet_244"
+
+    with unittest.mock.patch.object(
+        processor, "normalize_href", side_effect=fake_normalize
+    ):
+        link = category_scraper.get_category_link_from_props(
+            "iRobot Braava Jet\u00a0244"
+        )
+
+    assert seen_hrefs == ["https://www.ifixit.com/Device/iRobot Braava Jet 244"]
+    assert link == "Device/iRobot_Braava_Jet_244"

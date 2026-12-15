@@ -1,3 +1,4 @@
+import re
 import urllib.parse
 from typing import Any
 
@@ -41,10 +42,8 @@ class ScraperCategory(ScraperGeneric):
         return path.lower().startswith(("wiki/", "troubleshooting/"))
 
     def _build_category_path(self, category_title: str) -> str:
-        href = (
-            self.configuration.main_url.geturl()
-            + f"/Device/{category_title.replace('/', ' ')}"
-        )
+        normalized_title = re.sub(r"\s", " ", category_title.replace("/", " "))
+        href = self.configuration.main_url.geturl() + f"/Device/{normalized_title}"
         final_href = self.processor.normalize_href(href)
         return final_href.removeprefix("/")
 
