@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## Fixed
+
 - Percent-encode user links like guide links (`safe="/"`) so characters such as `'`,
   spaces, and `%` in usernames are not unresolved by zimcheck (#174)
-
+- Decode `+` as space and strip query strings on HTML user links, and emit
+  alternate-title user redirects in `ScraperUser.finalize()` against each user's
+  canonical path so renamed and late-referenced users do not leave dangling links (#175)
 
 ## [0.4.0] - 2026-12-14
 

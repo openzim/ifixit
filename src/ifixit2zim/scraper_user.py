@@ -12,7 +12,8 @@ from ifixit2zim.utils import build_dynamic_page_link
 class ScraperUser(ScraperGeneric):
     def __init__(self, context: Context) -> None:
         super().__init__(context)
-        self.user_id_to_titles: dict[str, list[str]] = {}
+        self.user_id_to_titles: dict[str, set[str]] = {}
+        self.user_id_to_normal_path: dict[str, str] = {}
 
     def setup(self) -> None:
         self.user_template = self.env.get_template("user.html")
@@ -38,10 +39,7 @@ class ScraperUser(ScraperGeneric):
             is_expected,
             warn_unexpected=False,
         )
-        if userid in self.user_id_to_titles:
-            self.user_id_to_titles[userid].append(usertitle)
-        else:
-            self.user_id_to_titles[userid] = [usertitle]
+        self.user_id_to_titles.setdefault(userid, set()).add(usertitle)
 
     def _build_user_path(self, userid: str, usertitle: str) -> str:
         """Local ZIM path of a user, derived from the API data only.
@@ -140,8 +138,7 @@ class ScraperUser(ScraperGeneric):
         item_data: dict[str, Any],
         item_content: Any,
     ) -> None:
-        userid = item_data["userid"]
-        usertitle = item_data["usertitle"]
+        userid = str(item_data["userid"])
         user_content = item_content
 
         user_rendered = self.user_template.render(
@@ -150,31 +147,47 @@ class ScraperUser(ScraperGeneric):
             metadata=self.metadata,
         )
 
+        username = user_content["username"] or "User"
         normal_path = self._build_user_path(
-            userid=user_content["userid"],
-            usertitle=user_content["username"],
+            userid=str(user_content["userid"]),
+            usertitle=username,
         )
+        self.user_id_to_normal_path[userid] = normal_path
+        if not self.claim_path(normal_path, userid):
+            return
         self.processor.add_html_item(
             path=normal_path,
-            title=user_content["username"],
+            title=username,
             content=user_rendered,
             is_front=False,
         )
 
-        for other_user_title in self.user_id_to_titles[userid]:
-            if other_user_title == UNKNOWN_TITLE:
-                continue
-            if other_user_title == usertitle:
-                continue
-            alternate_path = self._build_user_path(
-                userid=userid,
-                usertitle=other_user_title,
-            )
-            logger.debug(
-                "Adding user redirect for alternate user path from "
-                f"{alternate_path} to {normal_path}"
-            )
-            self.processor.add_redirect(
-                path=alternate_path,
-                target_path=normal_path,
-            )
+    def finalize(self) -> None:
+        """Add redirects from any alternate user titles seen to each user's entry.
+
+        Done here rather than in ``process_one_item`` so titles encountered on
+        pages scraped after a user (such as other user profiles or later passes)
+        still get redirects.
+        """
+        for userid, normal_path in self.user_id_to_normal_path.items():
+            for other_user_title in sorted(self.user_id_to_titles.get(userid, ())):
+                if other_user_title == UNKNOWN_TITLE:
+                    continue
+                alternate_path = self._build_user_path(
+                    userid=userid,
+                    usertitle=other_user_title,
+                )
+                if (
+                    alternate_path == normal_path
+                    or alternate_path in self.emitted_paths
+                ):
+                    continue
+                self.emitted_paths[alternate_path] = userid
+                logger.debug(
+                    "Adding user redirect for alternate user path from "
+                    f"{alternate_path} to {normal_path}"
+                )
+                self.processor.add_redirect(
+                    path=alternate_path,
+                    target_path=normal_path,
+                )

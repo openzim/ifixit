@@ -331,9 +331,13 @@ class Processor:
     ) -> str | None:
         if not match.group("user"):
             return None
+        # _process_href_regex quotes "+" into "%2B" before matching so spaces
+        # and other characters match href_regex; decode first, then turn
+        # iFixit's "+" space-encoding into spaces.
+        usertitle = urllib.parse.unquote(match.group("usertitle")).replace("+", " ")
         link = self.get_user_link_from_props(
             userid=match.group("userid"),
-            usertitle=urllib.parse.unquote_plus(match.group("usertitle")),
+            usertitle=usertitle,
         )
         return f"{rel_prefix}{link}{match.group('userafter') or ''}"
 
@@ -407,7 +411,7 @@ class Processor:
             # path part of the URL so callers always get a path-shaped value (leading
             # slash, no scheme/host) and cannot mangle it when stripping the slash.
             logger.debug(f"Failed to normalize href {href}, falling back to its path")
-            final_href = urllib.parse.urlparse(href).path
+            final_href = urllib.parse.unquote(urllib.parse.urlparse(href).path)
         self.final_hrefs[href] = final_href
         logger.debug(f"Result is {final_href}")
         return final_href
@@ -420,7 +424,11 @@ class Processor:
             href = self.configuration.main_url.geturl() + href
         if href.startswith("http") and "ifixit.com/" in href:
             href = self.normalize_href(href)
-            href = urllib.parse.quote(href)
+            if href.startswith("/"):
+                path, sep, query = href.partition("?")
+                href = urllib.parse.quote(path) + (f"{sep}{query}" if sep else "")
+            else:
+                href = urllib.parse.quote(href)
         match = self.href_regex.search(href)
         strict_match = cast(re.Match[str], match)
         res = (
