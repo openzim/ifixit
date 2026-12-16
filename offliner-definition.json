@@ -31,6 +31,14 @@
       "minGraphemes": 1,
       "maxGraphemes": 80
     },
+    "long_description": {
+      "type": "string",
+      "required": false,
+      "title": "Long description",
+      "description": "Custom long description for your ZIM. iFixIt homepage description (meta) otherwise, when it is longer than 80 characters",
+      "minGraphemes": 1,
+      "maxGraphemes": 4000
+    },
     "icon": {
       "type": "blob",
       "kind": "image",
@@ -191,6 +199,10 @@
     {
       "metadata": "Description",
       "flag": "description"
+    },
+    {
+      "metadata": "LongDescription",
+      "flag": "long_description"
     },
     {
       "metadata": "Creator",
