@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to `ScraperWiki` instead (#177)
 - Normalize Unicode whitespace (such as non-breaking spaces) to plain spaces in
   category titles before building `Device/` paths (#178)
+- Preserve URI path `params` instead of duplicating `fragment` and bracket IPv6
+  hostnames in `rebuild_uri()` (#189)
 
 ## [0.4.0] - 2026-12-14
 
