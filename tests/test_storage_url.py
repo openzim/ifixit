@@ -26,3 +26,19 @@ def test_get_storage_url_keeps_plain_https_url():
 def test_get_storage_url_rejects_unsupported_scheme():
     with pytest.raises(ValueError):
         get_storage_url("ftp://example.com")
+
+
+def test_get_storage_url_preserves_params_and_fragment():
+    assert (
+        get_storage_url("https://s3.example.com/bucket;v=1?bucketname=b#frag")
+        == "https://s3.example.com/bucket;v=1?bucketname=b#frag"
+    )
+    assert (
+        get_storage_url("s3+https://s3.example.com/bucket?bucketname=b#frag")
+        == "https://s3.example.com/bucket?bucketname=b#frag"
+    )
+
+
+def test_get_storage_url_brackets_ipv6_host():
+    url = "s3+http://[::1]:9000/path?bucketname=b"
+    assert get_storage_url(url) == "http://[::1]:9000/path?bucketname=b"

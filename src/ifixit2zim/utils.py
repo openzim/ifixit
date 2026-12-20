@@ -126,12 +126,12 @@ def rebuild_uri(
     if uri.username or uri.password:
         netloc += "@"
     if uri.hostname:
-        netloc += uri.hostname
+        netloc += f"[{uri.hostname}]" if ":" in uri.hostname else uri.hostname
     if uri.port:
         netloc += f":{uri.port}"
     return urllib.parse.urlparse(
         urllib.parse.urlunparse(
-            [scheme, netloc, uri.path, uri.fragment, uri.query, uri.fragment]
+            [scheme, netloc, uri.path, uri.params, uri.query, uri.fragment]
         )
     )
 
